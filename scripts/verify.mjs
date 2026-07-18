@@ -9,7 +9,7 @@ import fs from 'node:fs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-const PORT = 8099;
+const PORT = Number(process.env.VERIFY_PORT || 8099);
 const OUT = process.env.SHOT_DIR || path.join(ROOT, 'scratch-shots');
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -101,6 +101,25 @@ async function main() {
       };
     });
     await page.screenshot({ path: path.join(OUT, '3-battle.png') });
+
+    // 5. exercise the HUD panels (research, units, codex) and reward cards
+    for (const sel of ['#btn-research', '#btn-units', '#btn-codex', '#btn-mute']) {
+      const el = await page.$(sel);
+      if (el) { await el.click().catch(() => {}); await wait(180); }
+    }
+    await page.screenshot({ path: path.join(OUT, '4-panels.png') });
+    // trigger a reward-card flow via the wave-cleared event
+    await page.evaluate(() => {
+      const g = window.GAME;
+      g.state.bus.emit('wave:cleared', { number: g.state.wave.number || 1, reward: 120 });
+    });
+    await wait(500);
+    await page.screenshot({ path: path.join(OUT, '5-cards.png') });
+    // close any panels
+    for (const sel of ['#btn-research', '#btn-units']) {
+      const el = await page.$(sel);
+      if (el) await el.click().catch(() => {});
+    }
 
     console.log('STATS:', JSON.stringify(stats, null, 2));
 

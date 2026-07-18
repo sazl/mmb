@@ -6,8 +6,8 @@ import { EXTRA_RECIPES } from './catalog.js';
 // machine: smelter | assembler | chemplant | unit_assembler
 const BASE_RECIPES = [
   // ---- Smelting ----
-  { id: 'smelt_ferron',  machine: 'smelter', time: 1.6, in: { ferron_ore: 1 },  out: { ferron_plate: 1 } },
-  { id: 'smelt_cuprum',  machine: 'smelter', time: 1.6, in: { cuprum_ore: 1 },  out: { cuprum_plate: 1 } },
+  { id: 'smelt_ferron',  machine: 'smelter', time: 1.3, in: { ferron_ore: 1 },  out: { ferron_plate: 1 } },
+  { id: 'smelt_cuprum',  machine: 'smelter', time: 1.3, in: { cuprum_ore: 1 },  out: { cuprum_plate: 1 } },
   { id: 'smelt_silicon', machine: 'smelter', time: 2.0, in: { silicon_ore: 1 }, out: { silicon_wafer: 1 } },
   { id: 'make_coke',     machine: 'smelter', time: 1.1, in: { carbon_ore: 1 },  out: { coke: 1 } },
   { id: 'smelt_steel',   machine: 'smelter', time: 4.8, in: { ferron_plate: 4 }, out: { steel_frame: 1 }, tech: 'steel' },

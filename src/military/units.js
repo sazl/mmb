@@ -22,7 +22,7 @@ const BASE_UNITS = [
     key: 'crawler', name: 'Crawler', faction: 'ironclad', role: 'chaff', cost: 60,
     hp: 60, armor: 0, shield: 0, speed: 3.0, targets: 'ground', damage: 'single', range: 'melee',
     dps: 20, atkInterval: 0.5, splashRadius: 0, packSize: 5,
-    build: { time: 2.2, in: { ferron_plate: 2, gear: 1 } },
+    build: { time: 2.0, in: { ferron_plate: 3 } },
     upgrades: ['acid', 'loose_formation', 'mass_produce'],
     desc: 'Cheap melee swarm. Drowns expensive single-target units and flanks the backline. Melts to splash.',
     draw: (ctx, s, team) => {
@@ -43,7 +43,7 @@ const BASE_UNITS = [
     key: 'fang', name: 'Fang', faction: 'ironclad', role: 'chaff', cost: 70,
     hp: 55, armor: 0, shield: 0, speed: 1.9, targets: 'ground', damage: 'single', range: 'short',
     dps: 16, atkInterval: 0.35, splashRadius: 0, packSize: 4,
-    build: { time: 2.4, in: { ferron_plate: 1, cuprum_wire: 3 } },
+    build: { time: 2.2, in: { ferron_plate: 1, cuprum_wire: 2 } },
     upgrades: ['energy_shield', 'anti_air', 'ignition'],
     desc: 'Ranged infantry chaff. With an Energy Shield tech, absurdly tanky vs single hits. Anti-Air tech makes it a cheap flak wall.',
     draw: (ctx, s, team) => {

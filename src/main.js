@@ -134,8 +134,8 @@ class Game {
     if (!savedState) this._placeStartKit(state);
     this.renderer.setState(state);
     this.renderer.invalidateAll();
-    // camera to base
-    this.camera.x = state.core.x + 14;
+    // camera to base (shows core + nearby ore to start building)
+    this.camera.x = state.core.x + 22;
     this.camera.y = state.core.y + 2;
     this.camera.zoom = CAMERA.DEFAULT_ZOOM;
     this.hud = new HUD(state, this);

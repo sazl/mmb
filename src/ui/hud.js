@@ -8,6 +8,9 @@ import { getUnit, playerUnits } from '../military/units.js';
 import { upgradesFor, ownsUpgrade, purchaseUpgrade } from '../military/upgrades.js';
 import { techList } from '../tech/techtree.js';
 import { THEME } from '../core/config.js';
+import { EV } from '../core/events.js';
+import { RewardCards } from './cards.js';
+import { Codex } from './codex.js';
 
 const CAT_LABELS = { mining: 'Mine', logistics: 'Belts', production: 'Make', power: 'Power', military: 'War' };
 
@@ -24,35 +27,49 @@ export class HUD {
     this._acc = 0; this._miniAcc = 0;
     this.selectedBuilding = null;
     this.researchOpen = false;
+    this._orbitalArmed = false;
+    this._brownout = false;
+    this.cards = new RewardCards(state, game, this);
+    this.codex = new Codex(state, game);
     this._buildTopbar();
     this._buildToolbar();
     this._initMinimap();
+    this._initBrownoutFlash();
+    this._wireHotkeys();
   }
 
   // ---------------- Topbar ----------------
   _buildTopbar() {
     this.topbar.innerHTML = `
-      <div class="stat core"><span class="ico">🛡️</span><span><span class="val" id="s-core">0</span><br><span class="lbl">core</span></span></div>
-      <div class="stat credits"><span class="ico">◈</span><span><span class="val" id="s-credits">0</span><br><span class="lbl">credits</span></span></div>
-      <div class="stat research"><span class="ico">⚛</span><span><span class="val" id="s-research">0</span><br><span class="lbl">research</span></span></div>
-      <div class="stat power"><span class="ico">⚡</span><span><span class="val" id="s-power">0</span><br><span class="lbl">power</span></span></div>
-      <div class="stat wave"><span class="ico">☣</span><span><span class="val" id="s-wave">0</span><br><span class="lbl" id="s-wavelbl">threat</span></span></div>
+      <div class="stat core" title="Command Core HP — you lose if it reaches zero"><span class="ico">🛡️</span><span><span class="val" id="s-core">0</span><br><span class="lbl">core</span></span></div>
+      <div class="stat credits" title="Credits — spendable supplies for building & upgrades"><span class="ico">◈</span><span><span class="val" id="s-credits">0</span><br><span class="lbl">credits</span></span></div>
+      <div class="stat research" title="Research points — produced by Labs, spent on tech"><span class="ico">⚛</span><span><span class="val" id="s-research">0</span><br><span class="lbl">research</span></span></div>
+      <div class="stat power" title="Power produced / consumed — brownout throttles every machine when short"><span class="ico">⚡</span><span><span class="val" id="s-power">0</span><br><span class="lbl" id="s-powerlbl">power</span></span></div>
+      <div class="stat heat" title="Heat — pollution from machines; raises enemy Threat over time"><span class="ico">🌡</span><span><span class="val" id="s-heat">0</span><br><span class="lbl">heat</span></span></div>
+      <div class="stat threat" title="Threat — the enemy evolution factor; scales wave size & composition"><span class="ico">☣</span><span><span class="val" id="s-threat">0%</span><br><span class="lbl">threat</span></span></div>
+      <div class="stat wave" title="Current wave / next-wave countdown"><span class="ico">⚔</span><span><span class="val" id="s-wave">0</span><br><span class="lbl" id="s-wavelbl">wave</span></span></div>
       <div class="speed-controls">
-        <button class="icon-btn" id="btn-research">Research</button>
-        <button class="icon-btn" id="btn-units">Units</button>
-        <button class="speed-btn" id="btn-pause">❚❚</button>
-        <button class="speed-btn active" data-spd="1">1×</button>
-        <button class="speed-btn" data-spd="2">2×</button>
-        <button class="speed-btn" data-spd="3">3×</button>
+        <button class="icon-btn alert hidden" id="btn-orbital" title="Arm Orbital Strike, then click the battlefield">☄ <span id="orb-n">0</span></button>
+        <button class="icon-btn" id="btn-codex" title="Codex / Field Manual (H)">?</button>
+        <button class="icon-btn" id="btn-mute" title="Mute / unmute audio (M)">🔊</button>
+        <button class="icon-btn" id="btn-research" title="Research tech tree">Research</button>
+        <button class="icon-btn" id="btn-units" title="Unit specialist tech">Units</button>
+        <button class="speed-btn" id="btn-pause" title="Pause / resume (Space)">❚❚</button>
+        <button class="speed-btn active" data-spd="1" title="Normal speed (1)">1×</button>
+        <button class="speed-btn" data-spd="2" title="Double speed (2)">2×</button>
+        <button class="speed-btn" data-spd="3" title="Triple speed (3)">3×</button>
       </div>`;
     this.topbar.querySelector('#btn-research').onclick = () => this.toggleResearch();
     this.topbar.querySelector('#btn-units').onclick = () => this.toggleUnits();
+    this.topbar.querySelector('#btn-codex').onclick = () => this.codex.toggle();
+    this.topbar.querySelector('#btn-mute').onclick = () => this._toggleMute();
+    this.topbar.querySelector('#btn-orbital').onclick = () => this.armOrbital();
     this.topbar.querySelector('#btn-pause').onclick = () => { this.game.loop.togglePause(); this.refreshTopbar(); };
     this.topbar.querySelectorAll('.speed-btn[data-spd]').forEach((b) => {
       b.onclick = () => {
         this.game.loop.setSpeed(+b.dataset.spd);
         this.game.loop.setPaused(false);
-        this.topbar.querySelectorAll('.speed-btn[data-spd]').forEach((x) => x.classList.toggle('active', x === b));
+        this.refreshTopbar();
       };
     });
   }
@@ -60,25 +77,68 @@ export class HUD {
   refreshTopbar() {
     const p = this.topbar.querySelector('#btn-pause');
     if (p) p.textContent = this.game.loop.paused ? '▶' : '❚❚';
+    const spd = this.game.loop.speed;
+    this.topbar.querySelectorAll('.speed-btn[data-spd]').forEach((x) => x.classList.toggle('active', +x.dataset.spd === spd && !this.game.loop.paused));
+  }
+
+  _toggleMute() {
+    const a = this.state.audio;
+    if (!a) return;
+    const m = !a.muted;
+    a.setMuted(m);
+    const btn = this.topbar.querySelector('#btn-mute');
+    if (btn) { btn.textContent = m ? '🔇' : '🔊'; btn.classList.toggle('muted', m); }
   }
 
   _updateTopbar(loop) {
     const s = this.state;
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-    set('s-core', Math.max(0, Math.ceil(s.core.hp)));
+    // Core — flip to a warning state (colour + ⚠) when critically low (not colour-only).
+    const coreEl = document.getElementById('s-core');
+    if (coreEl) {
+      const hp = Math.max(0, Math.ceil(s.core.hp));
+      const low = s.core.hp < s.core.maxHp * 0.25;
+      coreEl.textContent = low ? `⚠ ${hp}` : hp;
+      coreEl.parentElement.parentElement.classList.toggle('warn', low);
+    }
     set('s-credits', Math.floor(s.credits));
     set('s-research', Math.floor(s.research));
+    // Power + brownout warning.
     const pw = document.getElementById('s-power');
+    const brown = s.power.satisfaction < 0.99;
     if (pw) {
       pw.textContent = `${Math.round(s.power.produced)}/${Math.round(s.power.consumed)}`;
-      pw.style.color = s.power.satisfaction < 0.99 ? THEME.enemy : THEME.power;
+      pw.style.color = brown ? THEME.enemy : THEME.power;
     }
+    const plbl = document.getElementById('s-powerlbl');
+    if (plbl) plbl.textContent = brown ? `⚠ ${Math.round(s.power.satisfaction * 100)}%` : 'power';
+    const pstat = pw && pw.closest('.stat');
+    if (pstat) pstat.classList.toggle('brownout', brown);
+    if (brown !== this._brownout) { this._brownout = brown; this._setBrownoutFlash(brown); }
+    // Heat & Threat.
+    set('s-heat', Math.round(s.heat));
+    const th = document.getElementById('s-threat');
+    if (th) {
+      th.textContent = `${Math.round(s.threat * 100)}%`;
+      th.style.color = s.threat > 0.66 ? THEME.enemy : s.threat > 0.33 ? THEME.frontier : THEME.accent;
+    }
+    // Wave / countdown.
     const wv = s.wave;
     const wlbl = document.getElementById('s-wavelbl');
     const wval = document.getElementById('s-wave');
     if (wval) {
-      if (wv.state === 'active') { wval.textContent = `${wv.number} · ${wv.alive}`; wlbl.textContent = 'WAVE'; }
-      else if (wv.state === 'peace') { wval.textContent = `${Math.ceil(wv.timer)}s`; wlbl.textContent = `next wave ${wv.number + 1}`; }
+      if (wv.state === 'active') { wval.textContent = `${wv.number} · ${wv.alive}`; if (wlbl) wlbl.textContent = 'in battle'; }
+      else if (wv.state === 'peace') { wval.textContent = `${Math.ceil(Math.max(0, wv.timer))}s`; if (wlbl) wlbl.textContent = `next: wave ${wv.number + 1}`; }
+      else { wval.textContent = wv.number; if (wlbl) wlbl.textContent = 'wave'; }
+    }
+    // Orbital-strike charges.
+    const ob = document.getElementById('btn-orbital');
+    if (ob) {
+      const n = s.orbitalStrikes || 0;
+      ob.classList.toggle('hidden', n <= 0);
+      ob.classList.toggle('armed', this._orbitalArmed);
+      const on = document.getElementById('orb-n');
+      if (on) on.textContent = n;
     }
   }
 
@@ -148,14 +208,23 @@ export class HUD {
     const costParts = [];
     for (const k in (def.cost || {})) costParts.push(`${def.cost[k]} ${k === 'credits' ? '◈' : (getItem(k)?.name || k)}`);
     let extra = '';
-    if (def.power) extra += `<div class="tt-row">Power<span class="tt-v">${def.power > 0 ? '+' : ''}${def.power}W</span></div>`;
+    if (def.power) extra += `<div class="tt-row">Power<span class="tt-v" style="color:${def.power > 0 ? 'var(--accent2)' : 'var(--power)'}">${def.power > 0 ? '+' : ''}${def.power}W</span></div>`;
+    if (def.heat) extra += `<div class="tt-row">Heat<span class="tt-v" style="color:var(--frontier)">+${def.heat}</span></div>`;
     if (def.mineRate) extra += `<div class="tt-row">Mining<span class="tt-v">${def.mineRate}/s</span></div>`;
     if (def.range) extra += `<div class="tt-row">Range<span class="tt-v">${def.range}</span></div>`;
-    this._tip(`<div class="tt-title">${def.name}${locked ? ' 🔒' : ''}</div>
+    if (def.dps) extra += `<div class="tt-row">DPS<span class="tt-v">${def.dps}</span></div>`;
+    if (def.hp) extra += `<div class="tt-row">HP<span class="tt-v">${def.hp}</span></div>`;
+    const key = def.hotkey ? `<span class="kbd">${def.hotkey.toUpperCase()}</span>` : '';
+    const hint = def.isTurret ? '<div class="tt-hint">Feed Flak vs air · Incendiary vs swarms · Kinetic vs armor.</div>'
+      : def.isGate ? '<div class="tt-hint">Route unit Pods here — they hatch and advance from this spot.</div>'
+      : def.craft === 'unit_assembler' ? '<div class="tt-hint">Builds Pods — send them down a belt to a Deployment Gate.</div>'
+      : '';
+    this._tip(`<div class="tt-title">${def.name}${key}${locked ? ' 🔒' : ''}</div>
       ${costParts.length ? `<div class="tt-row">Cost<span class="tt-v">${costParts.join(', ')}</span></div>` : ''}
       ${extra}
       <div class="tt-desc">${def.desc || ''}</div>
-      ${locked ? `<div class="tt-desc" style="color:var(--accent)">Requires research: ${def.tech}</div>` : ''}`,
+      ${hint}
+      ${locked ? `<div class="tt-desc" style="color:var(--accent)">🔒 Requires research: ${def.tech}</div>` : ''}`,
       rect.left, rect.top - 8, true);
   }
 
@@ -280,7 +349,72 @@ export class HUD {
     this._bannerT = setTimeout(() => this.banner.classList.add('hidden'), 9000);
   }
   onWaveStart(e) { this.banner.classList.add('hidden'); }
-  onWaveCleared(e) {}
+  onWaveCleared(e) { this.cards.show(e && e.number != null ? e.number : this.state.wave.number); }
+
+  // ---------------- Orbital strike (consumes a reward charge) ----------------
+  // Arms a targeting mode: a full-screen overlay captures ONE battlefield click (so the game's
+  // own canvas listeners never see it — no main.js changes needed), then calls areaDamage.
+  armOrbital() {
+    if (this._orbitalArmed) { this._disarmOrbital(); return; }
+    if ((this.state.orbitalStrikes || 0) <= 0) return;
+    this._orbitalArmed = true;
+    if (this.game.tool && this.game.tool.key) this.game.selectBuild(null); // don't place while targeting
+    const ov = document.createElement('div');
+    ov.className = 'targeting-overlay';
+    ov.innerHTML = `<div class="targeting-hint">☄ ORBITAL STRIKE — click a target<span>right-click / Esc to cancel</span></div>`;
+    (document.getElementById('hud') || document.body).appendChild(ov);
+    this._orbitalOverlay = ov;
+    ov.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation();
+      const canvas = this.game.canvas;
+      const r = canvas.getBoundingClientRect();
+      const sx = (e.clientX - r.left) * (canvas.width / r.width);
+      const sy = (e.clientY - r.top) * (canvas.height / r.height);
+      const w = this.game.camera.screenToWorld(sx, sy);
+      const hits = this.state.units ? this.state.units.areaDamage(w.x, w.y, 6, 600, 1) : 0;
+      this.state.orbitalStrikes = Math.max(0, (this.state.orbitalStrikes || 0) - 1);
+      if (this.state.audio && this.state.audio._noise) this.state.audio._noise(0.55, 0.4, 260);
+      this.state.bus.emit(EV.NOTIFY, { text: `Orbital strike — ${hits} hostile${hits === 1 ? '' : 's'} hit`, kind: 'good' });
+      this._disarmOrbital();
+    });
+    ov.addEventListener('contextmenu', (e) => { e.preventDefault(); this._disarmOrbital(); });
+    if (document.getElementById('btn-orbital')) document.getElementById('btn-orbital').classList.add('armed');
+  }
+
+  _disarmOrbital() {
+    this._orbitalArmed = false;
+    if (this._orbitalOverlay) { this._orbitalOverlay.remove(); this._orbitalOverlay = null; }
+    const ob = document.getElementById('btn-orbital');
+    if (ob) { ob.classList.remove('armed'); ob.classList.toggle('hidden', (this.state.orbitalStrikes || 0) <= 0); }
+  }
+
+  // ---------------- Extra hotkeys (keys main.js doesn't claim — no main.js edit needed) ----------------
+  _wireHotkeys() {
+    this._keyHandler = (e) => {
+      if (e.repeat) return;
+      const tag = e.target && e.target.tagName;
+      if (tag && /^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
+      const k = e.key.toLowerCase();
+      if (k === 'h' || k === '?') { this.codex.toggle(); }
+      else if (k === 'm') { this._toggleMute(); }
+      else if (k === 'escape') {
+        if (this._orbitalArmed) this._disarmOrbital();
+        else if (this.codex.open) this.codex.close();
+      }
+    };
+    window.addEventListener('keydown', this._keyHandler);
+  }
+
+  // ---------------- Brownout screen flash ----------------
+  _initBrownoutFlash() {
+    const el = document.createElement('div');
+    el.className = 'brownout-flash';
+    const hud = document.getElementById('hud') || document.body;
+    hud.insertBefore(el, hud.firstChild); // sit behind the HUD panels
+    this._brownoutEl = el;
+  }
+  _setBrownoutFlash(on) { if (this._brownoutEl) this._brownoutEl.classList.toggle('on', on); }
 
   // ---------------- Minimap ----------------
   _initMinimap() {

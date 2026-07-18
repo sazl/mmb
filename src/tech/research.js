@@ -25,7 +25,7 @@ export class ResearchSystem {
         const packKey = this._nextPack(b);
         if (!packKey) { b._consume = 0; break; }
         b._consume -= 1;
-        s.research += PACK_POINTS[packKey] || 3;
+        s.research += (PACK_POINTS[packKey] || 3) * (s.factionBonus.researchMult || 1);
         b._working = true;
       }
     }

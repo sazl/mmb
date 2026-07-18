@@ -98,7 +98,8 @@ export class ProductionSystem {
     }
 
     b._working = true;
-    b.progress += dt * (def.speed || 1) * sat * (this.state.machineSpeedMult || 1);
+    const podBonus = isFoundry ? (this.state.factionBonus.podSpeed || 1) : 1;
+    b.progress += dt * (def.speed || 1) * sat * (this.state.machineSpeedMult || 1) * podBonus;
 
     if (b.progress >= rec.time) {
       b.progress = 0;

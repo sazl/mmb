@@ -7,16 +7,24 @@ import { enemyUnits, UNITS } from './units.js';
 import { TEAM } from './combat.js';
 import { EV } from '../core/events.js';
 
-const ENEMY_COST = { chaff: 5, air: 9, line: 11, tank: 22, artillery: 17, giant: 62, support: 12 };
-
-// When each enemy archetype starts appearing (by wave number) and its base weight.
+// When each enemy archetype starts appearing (by wave number), its pick weight, and its whole-
+// pack budget cost. Costs already account for packSize. New Rift variants (Armory content pass)
+// each teach a specific counter lesson (air, armor, dive, shield, sniper, siege, ramp-giant).
 const ENEMY_UNLOCK = {
-  rift_crawler: { from: 1, weight: 10 },
-  rift_stinger: { from: 2, weight: 5 },
-  rift_lancer:  { from: 2, weight: 6 },
-  rift_brute:   { from: 4, weight: 4 },
-  rift_spewer:  { from: 5, weight: 4 },
-  rift_colossus:{ from: 7, weight: 2 },
+  rift_crawler:  { from: 1, weight: 10, cost: 30 },
+  rift_stinger:  { from: 2, weight: 5,  cost: 27 },
+  rift_lancer:   { from: 2, weight: 6,  cost: 24 },
+  rift_brute:    { from: 4, weight: 4,  cost: 40 },
+  rift_spewer:   { from: 5, weight: 4,  cost: 34 },
+  rift_wisp:     { from: 5, weight: 4,  cost: 70 },
+  rift_wretch:   { from: 6, weight: 4,  cost: 90 },
+  rift_shade:    { from: 6, weight: 3,  cost: 130 },
+  rift_colossus: { from: 7, weight: 2,  cost: 62 },
+  rift_hydra:    { from: 7, weight: 3,  cost: 130 },
+  rift_warden:   { from: 8, weight: 2,  cost: 230 },
+  rift_seer:     { from: 9, weight: 2,  cost: 150 },
+  rift_bloom:    { from: 10, weight: 2, cost: 180 },
+  rift_titan:    { from: 12, weight: 1, cost: 450 },
 };
 
 const PEACE_FIRST = 35;   // long first prep window (tutorial-friendly)
@@ -33,8 +41,9 @@ export class WaveManager {
 
   updateThreat(dt) {
     const s = this.state;
-    // Threat rises with waves survived (dominant), cumulative heat, and elapsed time.
-    const t = s.stats.wavesSurvived * 0.055 + s.heatAccum * 0.000018 + s.time * 0.0006;
+    // Threat rises with waves survived (dominant) and cumulative factory Heat, with only a
+    // slight time drift — so escalation is earned by progression, not a clock.
+    const t = s.stats.wavesSurvived * 0.05 + s.heatAccum * 0.00001 + s.time * 0.0002;
     s.threat = Math.max(0, Math.min(1, t));
   }
 
@@ -79,9 +88,7 @@ export class WaveManager {
     let spent = 0, guard = 0;
     while (spent < budget && guard++ < 400) {
       let pick = this._weightedPick(avail, tilt);
-      const u = UNITS[pick];
-      // cost reflects the whole pack, so swarm packs don't blow past the budget
-      const cost = (ENEMY_COST[u.role] || 8) * (u.packSize || 1);
+      const cost = (ENEMY_UNLOCK[pick] && ENEMY_UNLOCK[pick].cost) || 30;
       if (spent + cost > budget * 1.1) { if (guard > 20) break; else continue; }
       comp[pick] = (comp[pick] || 0) + 1;
       spent += cost;

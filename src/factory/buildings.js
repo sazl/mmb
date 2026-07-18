@@ -51,7 +51,7 @@ const BASE_BUILDINGS = [
   {
     key: 'miner', name: 'Mining Drill', category: 'mining', w: 3, h: 3,
     cost: { credits: 25 }, power: -30, heat: 1.4, hp: 180, needsOre: true,
-    mineRate: 1.2, hotkey: '1',
+    mineRate: 1.6, hotkey: '1',
     desc: 'Extracts ore from the patch beneath it and pushes it onto an adjacent belt. Ore patches deplete — expand outward.',
     draw(ctx, s, b, theme) {
       plate(ctx, s, '#3a2f24', '#5a4632');
@@ -88,7 +88,7 @@ const BASE_BUILDINGS = [
   },
   {
     key: 'smelter', name: 'Smelter', category: 'production', w: 2, h: 2,
-    cost: { credits: 20 }, power: -60, heat: 2.2, hp: 200, craft: 'smelter', speed: 1, hotkey: '2',
+    cost: { credits: 20 }, power: -60, heat: 2.2, hp: 200, craft: 'smelter', speed: 1.4, hotkey: '2',
     desc: 'Smelts raw ore into plates, wafers, and coke. Feed ore in via belt; plates come out the other side.',
     draw(ctx, s, b, theme) {
       plate(ctx, s, '#332a2a', '#553c3c');

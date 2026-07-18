@@ -5,6 +5,7 @@ import { START, SAVE_VERSION } from './config.js';
 import { RNG } from './rng.js';
 import { EventBus, EV } from './events.js';
 import { getBuilding } from '../factory/buildings.js';
+import { getFaction } from '../military/factions.js';
 
 let _uid = 1;
 export function nextId() { return _uid++; }
@@ -17,6 +18,7 @@ export class GameState {
     this.rng = new RNG(seed ^ 0x9e3779b9);
     this.world = world;
     this.faction = faction;
+    this.factionBonus = (getFaction(faction) || {}).bonus || {};
 
     this.tick = 0;
     this.time = 0; // seconds of sim time

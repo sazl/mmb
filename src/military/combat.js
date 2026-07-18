@@ -119,10 +119,13 @@ export class UnitSystem {
       const def = this.types[this.type[i]];
       this.px[i] = this.x[i]; this.py[i] = this.y[i];
 
-      // shield regen
+      // shield regen (faction shieldRegenMult speeds player shields back up)
       if (def.shield > 0 && this.sh[i] < def.shield) {
         this.shTimer[i] += dt;
-        if (this.shTimer[i] >= SHIELD_REGEN_DELAY) this.sh[i] = def.shield;
+        const delay = this.team[i] === TEAM.PLAYER
+          ? SHIELD_REGEN_DELAY / (this.state.factionBonus.shieldRegenMult || 1)
+          : SHIELD_REGEN_DELAY;
+        if (this.shTimer[i] >= delay) this.sh[i] = def.shield;
       }
       // burn dot
       if (this.burn[i] > 0) {
@@ -159,6 +162,9 @@ export class UnitSystem {
           this._playerHold(i, def, dt);
         }
       }
+      // support auras & spawner giants (staggered so they're cheap)
+      if (def.support && def.support.type === 'repair' && (tick + i) % 10 === 0) this._repairPulse(i, def);
+      if (def.spawns && (tick + i) % Math.max(20, Math.round((def.spawns.every || 5) * 20)) === 0) this._spawnPulse(i, def);
       // clamp to field
       if (this.y[i] < 0.4) this.y[i] = 0.4; else if (this.y[i] > W.h - 0.4) this.y[i] = W.h - 0.4;
       if (this.x[i] < 0.4) this.x[i] = 0.4; else if (this.x[i] > W.w - 0.4) this.x[i] = W.w - 0.4;
@@ -167,6 +173,51 @@ export class UnitSystem {
     this._updateTurrets(dt);
     this._updateProjectiles(dt);
     this._updateFlashes(dt);
+  }
+
+  // Public: damage all units of `team` within radius r of (x,y). For abilities / orbital strikes.
+  areaDamage(x, y, r, amount, team = TEAM.ENEMY) {
+    const out = this.grid.query(x, y, r, this._scratch);
+    let hits = 0;
+    for (let k = 0; k < out.length; k++) {
+      const j = out[k];
+      if (!this.alive[j] || this.team[j] !== team) continue;
+      if (Math.hypot(this.x[j] - x, this.y[j] - y) > r) continue;
+      this._damageRaw(j, amount);
+      hits++;
+    }
+    this.flashes.push({ x, y, r, t: 0, life: 0.5, color: THEME.accent, ring: true });
+    if (this.state.fx) this.state.fx.explosion(x, y, r * 0.5);
+    return hits;
+  }
+
+  // Heal friendly units within a repair-support unit's radius (called every ~0.5s).
+  _repairPulse(i, def) {
+    const r = def.support.radius || 4;
+    const heal = (def.support.hps || 10) * 0.5; // 10-tick cadence = 0.5s of hps
+    const out = this.grid.query(this.x[i], this.y[i], r, this._scratch);
+    for (let k = 0; k < out.length; k++) {
+      const j = out[k];
+      if (!this.alive[j] || this.team[j] !== this.team[i]) continue;
+      const jd = this.types[this.type[j]];
+      if (jd.support && jd.support.type === 'repair') continue; // menders don't heal each other to full stalemate
+      if (Math.hypot(this.x[j] - this.x[i], this.y[j] - this.y[i]) > r) continue;
+      const mod = this.team[j] === TEAM.PLAYER ? this.state.unitMods[jd.key] : null;
+      const maxHp = jd.hp * (mod ? mod.hpMul : 1);
+      if (this.hp[j] < maxHp) this.hp[j] = Math.min(maxHp, this.hp[j] + heal);
+    }
+  }
+
+  // War-Factory-style giants that periodically birth free units.
+  _spawnPulse(i, def) {
+    const key = def.spawns.unit;
+    if (!this.typeIdx[key] && this.typeIdx[key] !== 0) return;
+    const n = def.spawns.count || 1;
+    for (let k = 0; k < n; k++) {
+      const jx = this.x[i] + (Math.random() - 0.5) * 1.4;
+      const jy = this.y[i] + (Math.random() - 0.5) * 1.4;
+      this.spawn(key, this.team[i], jx, jy);
+    }
   }
 
   _resetRamp(i) { this.ramp[i] = 0; this.rampTgt[i] = -1; }
@@ -394,12 +445,16 @@ export class UnitSystem {
       if (!def || !def.isTurret) continue;
       b._cd = (b._cd || 0) - dt;
       const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-      // acquire nearest enemy in range
+      // acquire nearest enemy in range that this turret can target (ground/air/both)
+      const tgts = def.targets || 'both';
       const out = this.grid.query(cx, cy, def.range, this._scratch);
       let best = -1, bestD = Infinity;
       for (let k = 0; k < out.length; k++) {
         const j = out[k];
         if (!this.alive[j] || this.team[j] !== TEAM.ENEMY) continue;
+        const flying = this.types[this.type[j]].flying;
+        if (tgts === 'ground' && flying) continue;
+        if (tgts === 'air' && !flying) continue;
         const dd = (this.x[j] - cx) ** 2 + (this.y[j] - cy) ** 2;
         if (dd < bestD) { bestD = dd; best = j; }
       }

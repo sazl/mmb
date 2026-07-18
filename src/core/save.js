@@ -37,6 +37,7 @@ export function saveGame(state) {
     research: state.research,
     heatAccum: state.heatAccum,
     threat: state.threat,
+    orbitalStrikes: state.orbitalStrikes || 0,
     stock: state.stock,
     tech: [...state.tech.unlocked],
     unitUpgrades: Object.fromEntries(Object.entries(state.unitUpgrades).map(([k, v]) => [k, [...v]])),
@@ -67,6 +68,7 @@ export function loadGame() {
   state.research = data.research || 0;
   state.heatAccum = data.heatAccum || 0;
   state.threat = data.threat || 0;
+  state.orbitalStrikes = data.orbitalStrikes || 0;
   state.stock = data.stock || Object.create(null);
   state.tech.unlocked = new Set(data.tech || ['start']);
   state.unitUpgrades = Object.create(null);

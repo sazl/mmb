@@ -78,11 +78,30 @@ src/tech      techtree, research
 src/ui        hud
 ```
 
-## Verify
+## What's in it
+
+- **3 playable factions** (Ironclad Union, Arc Dynamics, Hive Foundry), each with a distinct
+  roster and a passive that reshapes your style — plus the enemy **Rift**.
+- **28 units** modelled on four emergent counter axes (target type × damage profile × range ×
+  defense), **14 Rift enemy types** that each teach a counter lesson, and **per-unit specialist
+  tech** you research and commit to.
+- **32 buildings** across mining / logistics / production / power / military, including belt,
+  drill, furnace, foundry, generator and turret **tiers** (railgun, flak, mortar, gatling…).
+- A **27-node tech tree**, a deep **production chain** (ore → plates → circuits → munitions →
+  Unit Pods → science), a shared **power grid** with brownouts, and **Heat → Threat** escalation.
+- **Mechabellum-style reward cards** drafted between waves, an in-game **Codex/field manual**,
+  procedural **particle effects**, synthesized **WebAudio** SFX + adaptive music, autosave, and
+  a colorblind-friendly HUD.
+
+## Verify & tooling
 
 ```bash
-npm run verify     # headless Chromium smoke test: boots the game, exercises production/
-                   # deploy/waves/combat, checks for errors, saves screenshots
+npm run verify              # headless Chromium smoke test: boots the game, exercises
+                            # production/deploy/waves/combat, checks for errors, saves screenshots
+node scripts/playtest.mjs   # pure-Node headless simulation (no browser): builds a base and runs
+                            #   [seed] [waves]    many waves; a fast stability + balance harness (CI uses this)
+node scripts/perf.mjs       # fps-scaling probe across unit counts
+node scripts/shot-battle.mjs# stages a live battle and screenshots it
 ```
 
 ## Credits
