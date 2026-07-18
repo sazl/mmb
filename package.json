@@ -1,0 +1,26 @@
+{
+  "name": "conveyor-front",
+  "version": "0.1.0",
+  "description": "The Conveyor Front — a browser strategy game merging Factorio-style factory automation with Mechabellum-style tactical auto-battler combat.",
+  "type": "module",
+  "scripts": {
+    "start": "node serve.js",
+    "serve": "node serve.js",
+    "verify": "node scripts/verify.mjs"
+  },
+  "keywords": [
+    "game",
+    "factorio",
+    "mechabellum",
+    "rts",
+    "auto-battler",
+    "factory",
+    "browser",
+    "canvas"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "playwright": "^1.61.1"
+  }
+}
