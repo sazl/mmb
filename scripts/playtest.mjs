@@ -105,8 +105,25 @@ for (let i = 0; i < 4; i++) place('turret', world.frontierX - 2, core.y - 14 + i
 
 state.beltNet.markDirty();
 
+// COMPOSE: just print the wave director's output for waves 1..MAX at escalating threat, then
+// exit — a fast check that late-game compositions (Colossus/Titan, big budgets) are sane.
+if (process.env.COMPOSE) {
+  for (let n = 1; n <= MAX_WAVES; n++) {
+    state.threat = Math.min(1, n * 0.05);
+    const comp = waves._composeWave(n);
+    const parts = Object.entries(comp).map(([k, c]) => `${c}×${k.replace('rift_', '')}`);
+    let units = 0; for (const k in comp) units += comp[k] * ((state.units.types[state.units.typeIdx[k]] || {}).packSize || 1);
+    console.log(`Wave ${String(n).padStart(2)} (threat ${state.threat.toFixed(2)}): ~${units} units — ${parts.join(', ')}`);
+  }
+  process.exit(0);
+}
+
+// GODMODE: force survival to stress-test late-game wave composition + big unit counts.
+const GOD = !!process.env.GODMODE;
+if (GOD) { state.core.hp = state.core.maxHp = 1e9; }
+
 // ---- run the sim ----
-let tick = 0, lastWave = -1, errors = 0, maxSimSeconds = 60 * 12;
+let tick = 0, lastWave = -1, errors = 0, maxSimSeconds = 60 * (GOD ? 30 : 12);
 const t0 = Date.now();
 const log = [];
 try {
@@ -121,6 +138,11 @@ try {
     waves.update(DT);
     state.units.update(DT, tick);
     state.time += DT; tick++;
+
+    if (GOD) { // keep the base fed so it survives to exercise every wave
+      state.core.hp = state.core.maxHp;
+      if (tick % 20 === 0) { for (const k of ['ferron_plate', 'cuprum_wire', 'gear', 'coke', 'steel_frame', 'circuit', 'kinetic_round']) state.addStock(k, 40); state.credits += 200; }
+    }
 
     if (state.wave.number !== lastWave && state.wave.state === 'active') {
       lastWave = state.wave.number;

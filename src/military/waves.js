@@ -94,6 +94,12 @@ export class WaveManager {
       spent += cost;
     }
     if (Object.keys(comp).length === 0) comp['rift_crawler'] = 2;
+    // Climactic final wave — the Rift Apex throws its heaviest units for a boss finish.
+    if (number >= this.finalWave) {
+      comp['rift_titan'] = (comp['rift_titan'] || 0) + 2;
+      comp['rift_colossus'] = (comp['rift_colossus'] || 0) + 3;
+      comp['rift_warden'] = (comp['rift_warden'] || 0) + 2;
+    }
     return comp;
   }
 
