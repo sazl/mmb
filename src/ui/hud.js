@@ -371,8 +371,9 @@ export class HUD {
       const r = canvas.getBoundingClientRect();
       const sx = (e.clientX - r.left) * (canvas.width / r.width);
       const sy = (e.clientY - r.top) * (canvas.height / r.height);
-      const w = this.game.camera.screenToWorld(sx, sy);
-      const hits = this.state.units ? this.state.units.areaDamage(w.x, w.y, 6, 600, 1) : 0;
+      const w = this.game.renderer.screenToTile(sx, sy);
+      if (!w) { this._disarmOrbital(); return; }
+      const hits = this.state.units ? this.state.units.areaDamage(w.fx, w.fz, 6, 600, 1) : 0;
       this.state.orbitalStrikes = Math.max(0, (this.state.orbitalStrikes || 0) - 1);
       if (this.state.audio && this.state.audio._noise) this.state.audio._noise(0.55, 0.4, 260);
       this.state.bus.emit(EV.NOTIFY, { text: `Orbital strike — ${hits} hostile${hits === 1 ? '' : 's'} hit`, kind: 'good' });
@@ -431,7 +432,7 @@ export class HUD {
       const r = this.miniCanvas.getBoundingClientRect();
       const wx = (ev.clientX - r.left) / r.width * W.w;
       const wy = (ev.clientY - r.top) / r.height * W.h;
-      this.game.camera.x = wx; this.game.camera.y = wy; this.game.camera.clamp();
+      this.game.renderer.focusTile(wx, wy);
     };
   }
 
@@ -456,7 +457,7 @@ export class HUD {
       g.fillRect(U.x[i] * sc, U.y[i] * sc, 1.5, 1.5);
     }
     // camera view box
-    const vb = this.game.camera.visibleBounds();
+    const vb = this.game.renderer.visibleBounds();
     g.strokeStyle = 'rgba(255,255,255,0.4)'; g.lineWidth = 1;
     g.strokeRect(vb.x0 * sc, vb.y0 * sc, (vb.x1 - vb.x0) * sc, (vb.y1 - vb.y0) * sc);
   }

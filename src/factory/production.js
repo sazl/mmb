@@ -74,7 +74,7 @@ export class ProductionSystem {
           const take = Math.min(n - mined, w.oreAmount[i]);
           w.oreAmount[i] -= take;
           mined += take;
-          if (w.oreAmount[i] <= 0) w.ore[i] = ORE.NONE;
+          if (w.oreAmount[i] <= 0) { w.ore[i] = ORE.NONE; this.state.bus.emit('ore:depleted', { x: b.x + dx, y: b.y + dy }); }
         }
       }
     }

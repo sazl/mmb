@@ -336,7 +336,7 @@ export class UnitSystem {
     p.muni = this.loadout[i]; p.splash = (def.splashRadius || 0) + (mod ? mod.splashAdd : 0);
     p.melee = def.rangeTiles <= 1.1;
     p.speed = p.melee ? 40 : (def.damage === 'ramp' ? 60 : 26);
-    p.role = def.role; p.life = 2.5; p.t = 0;
+    p.role = def.role; p.life = 2.5; p.t = 0; p._sfx = 0;
     p.color = this.team[i] === TEAM.ENEMY ? THEME.enemy : THEME.friendly;
     this.projectiles.push(p);
   }
@@ -470,7 +470,7 @@ export class UnitSystem {
       p.tgt = best; p.tgtB = -1; p.team = TEAM.PLAYER;
       p.dmg = def.dps * def.atkInterval * (s.playerDamageMult || 1);
       p.dtype = 'single'; p.muni = muni; p.splash = def.splashRadius || 0; p.melee = false;
-      p.speed = 32; p.role = 'turret'; p.life = 2; p.t = 0; p.color = THEME.friendly;
+      p.speed = 32; p.role = 'turret'; p.life = 2; p.t = 0; p._sfx = 0; p.color = THEME.friendly;
       this.projectiles.push(p);
     }
   }
