@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+jobs:
+  simulate:
+    name: Headless simulation smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      # The game itself is dependency-free (plain ES modules). The Node playtest harness
+      # imports the pure simulation (no DOM) and runs thousands of ticks across many waves,
+      # exiting non-zero on any runtime error — a fast, browser-free correctness gate.
+      - name: Run simulation playtest (stability)
+        run: |
+          node scripts/playtest.mjs 777 12
+          node scripts/playtest.mjs 12345 10
+          node scripts/playtest.mjs 42 8

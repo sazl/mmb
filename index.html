@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>The Conveyor Front</title>
+  <meta name="description" content="A browser strategy game merging Factorio-style factory automation with Mechabellum-style tactical auto-battler combat." />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d1017'/%3E%3Cpath d='M6 20h20M6 20l4-4M26 20l-4-4' stroke='%2339c6ff' stroke-width='2.5' fill='none'/%3E%3Ccircle cx='16' cy='11' r='3' fill='%23ffd166'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- HUD overlay; populated by ui modules -->
+    <div id="hud" class="hud">
+      <div id="topbar" class="topbar"></div>
+      <div id="left-panel" class="side-panel left"></div>
+      <div id="right-panel" class="side-panel right"></div>
+      <div id="build-toolbar" class="build-toolbar"></div>
+      <div id="notifications" class="notifications"></div>
+      <div id="tooltip" class="tooltip hidden"></div>
+      <div id="minimap" class="minimap"></div>
+      <div id="wave-banner" class="wave-banner hidden"></div>
+    </div>
+
+    <!-- Boot / loading + main menu overlay -->
+    <div id="overlay" class="overlay">
+      <div class="overlay-card">
+        <h1 class="game-title">THE CONVEYOR FRONT</h1>
+        <p class="subtitle">Your factory <em>is</em> your army. Build the line. Feed the front.</p>
+        <div id="overlay-body" class="overlay-body">
+          <p class="loading">Loading systems…</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+  <noscript>
+    <p style="color:#e8eef6; font-family: sans-serif; padding: 2rem;">
+      The Conveyor Front requires JavaScript to run.
+    </p>
+  </noscript>
+</body>
+</html>
