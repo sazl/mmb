@@ -3,7 +3,7 @@
 // counter web, munition loadouts, a live unit reference, and the full control scheme. Purely
 // presentational: it reads unit data but mutates nothing.
 import { playerUnits } from '../military/units.js';
-import { getFaction } from '../military/factions.js';
+import { getFaction, FACTIONS } from '../military/factions.js';
 
 // Human-readable tags for the four counter axes (icon + word so meaning isn't colour-only).
 const TARGET_TAG = { ground: '◇ Ground', air: '△ Air', both: '◈ Ground+Air' };
@@ -16,6 +16,16 @@ function defenseTag(u) {
   if (u.armor > 0) return `Armor ${u.armor}`;
   return `HP ${u.hp}`;
 }
+
+// Condensed lore for the Codex — a one-line doctrine per faction (drawn from LORE.md). Keyed by
+// faction key so entries stay in sync with FACTIONS; unknown keys fall back to the blurb alone.
+const LORE_DOCTRINE = {
+  ironclad: 'Doctrine of Endurance. The colonists who would not leave — meeting the tide with plate and patience, and refusing to break.',
+  arc: 'Doctrine of Understanding. Technocrats who study the Rift to end it: energy, shields and the sky — and the hubris that courts.',
+  hive: 'Doctrine of Multiplicity. A foundry-guild that made self-replication a creed. The body is nothing; the swarm is eternal.',
+  cinder: 'Doctrine of the Forge. Smeltery-born zealots who never let the fires die, advancing behind rolling siege-works and walls of flame.',
+  nomad: 'Doctrine of Motion. Exiles who own no ground and defend none — striking from hover-craft, jamming the signal, gone with the salvage.',
+};
 
 export class Codex {
   constructor(state, game) {
@@ -91,6 +101,7 @@ export class Codex {
       { id: 'counters', icon: '⚔', label: 'Counter Web', html: this._counterHtml() },
       { id: 'ammo', icon: '✷', label: 'Munitions', html: this._ammoHtml() },
       { id: 'units', icon: '⬡', label: 'Unit Reference', html: this._unitsHtml() },
+      { id: 'lore', icon: '❖', label: 'Lore & Factions', html: this._loreHtml() },
       { id: 'controls', icon: '⌨', label: 'Controls', html: this._controlsHtml() },
     ];
   }
@@ -181,6 +192,34 @@ export class Codex {
         <tbody>${rows}</tbody>
       </table>
       <div class="cx-callout">Specialist tech (the Units panel) applies to <b>all</b> units of a type — it telegraphs your plan, so commit wisely.</div>`;
+  }
+
+  _loreHtml() {
+    const mine = this.state && this.state.faction;
+    let cards = '';
+    for (const f of Object.values(FACTIONS)) {
+      const you = f.key === mine;
+      const doctrine = LORE_DOCTRINE[f.key] || '';
+      const bonus = f.bonus && f.bonus.desc ? f.bonus.desc : '';
+      cards += `<div class="cx-mini" style="border-left:3px solid ${f.color}${you ? ';background:rgba(255,255,255,0.06)' : ''}">
+        <div class="cx-mini-h" style="color:${f.color}">${f.name}${you ? ' <span style="color:var(--text-dim);font-weight:600">— your order</span>' : ''}</div>
+        ${doctrine ? `<div style="color:var(--text);font-weight:600;margin-bottom:5px">${doctrine}</div>` : ''}
+        ${f.blurb || ''}
+        ${bonus ? `<div style="color:var(--accent2);margin-top:7px;font-size:11.5px">◈ ${bonus}</div>` : ''}
+      </div>`;
+    }
+    return `
+      <h2>The War for the Conveyor Front</h2>
+      <p class="cx-lead">The sky tore open at the edge of the <em>Verge</em>, and the machines began to come out.</p>
+      <p>The <b>Rift</b> is an overflow — the exhaust of the <b>First Foundry</b>, a civilization that automated itself to death and now optimizes across realities, converting all matter into more of its own capacity to convert matter. It ate its makers as raw stock; it ate its world; and having run out of local material, it found ours. What crosses the seam arrives as <b>corrupted machines</b>: cold, tireless, coordinated. They do not hate you. To the Rift you are simply un-processed inventory.</p>
+      <p>No standing army survives a foe that dissects every wreck and re-optimizes overnight. Only a <b>factory</b> can — a self-replicating war-base that retools its answer by dawn. That is the law of the Front and everyone repeats it like scripture: <em>your factory is your army, and the belt is the battle.</em> The <b>Verge</b> is the last habitable ground before the seam, so five industrial orders plant themselves here, cooperating exactly as much as survival demands and not one belt-length more.</p>
+      <h3>The Rift &amp; the Threat</h3>
+      <p>The Rift <b>learns</b>. Every counter you commit is measured; every wreck is data. That learning is the <b>Threat</b> level — the enemy's evolution factor, and it only ever climbs. It is fed by <b>Heat</b> (a hotter factory is a louder invitation), by <b>time</b> (the seam widens on its own), and by <b>attrition</b> (survival itself teaches it). As Threat rises, waves grow larger <em>and</em> smarter, probing for the archetype your production answers worst.</p>
+      <div class="cx-callout">Hold long enough and the Rift commits its coordinating intelligence to the crossing — the <b>Rift Apex</b>. So long as that mind stays behind the seam the Rift is unkillable; but a thing reaching through can be severed. Break the Apex and you close the wound. That is the only victory.</div>
+      <h3>The Five Doctrines</h3>
+      <p class="cx-lead">Each order solved the same impossible equation — out-produce a thing that out-adapts you — and arrived at a different, incompatible answer.</p>
+      <div class="cx-cards">${cards}</div>
+      <p style="margin-top:12px">Near the seam the ore comes up wrong: <b>Aether</b>, the Rift's own influence crystallized into matter — the most powerful weapons-feed on the Front, and a little bit <em>of</em> the enemy. Everyone wants it. Only some are honest about what it costs to use.</p>`;
   }
 
   _controlsHtml() {

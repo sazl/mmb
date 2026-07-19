@@ -13,6 +13,7 @@ import {
   buildModel, getUnitModel, getBuildingModel, fallbackUnitModel, fallbackBuildingModel,
 } from './models.js';
 import { buildTerrain, buildFrontier, buildOre } from './terrain3d.js';
+import { decorateWorld } from './env3d.js';
 import './unitModels.js';     // side-effect: registers unit models
 import './buildingModels.js'; // side-effect: registers building models
 
@@ -125,6 +126,7 @@ export class Renderer3D {
     this._worldGroup.add(buildFrontier(state.world));
     this.ore = buildOre(state.world);
     this._worldGroup.add(this.ore.group);
+    try { const props = decorateWorld(state.world); if (props) this._worldGroup.add(props); } catch (e) { console.error('[env3d]', e); }
     this.scene.add(this._worldGroup);
     // camera framed on the base
     const cx = state.core.x + 10, cz = state.core.y;
