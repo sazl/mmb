@@ -263,7 +263,8 @@ export class UnitSystem {
     const sep = this._separation(i);
     const mod = this.team[i] === TEAM.PLAYER ? this.state.unitMods[def.key] : null;
     const bf = this._buff(this.team[i]);
-    const spd = def.speed * (mod ? mod.speedMul : 1) * (bf && bf.speedMult ? bf.speedMult : 1);
+    const facSpd = this.team[i] === TEAM.PLAYER ? (this.state.factionBonus.moveSpeedMult || 1) : 1;
+    const spd = def.speed * (mod ? mod.speedMul : 1) * (bf && bf.speedMult ? bf.speedMult : 1) * facSpd;
     this.x[i] += (dx + sep.x * 0.6) * spd * dt;
     this.y[i] += (dy + sep.y * 0.6) * spd * dt;
   }
@@ -402,6 +403,8 @@ export class UnitSystem {
     else if (p.muni === MUNI.flak && !jd.flying) dmg *= 0.5;
     if (p.muni === MUNI.incendiary && (jd.role === 'chaff' || jd.role === 'line')) dmg *= 1.4;
     if (p.muni === MUNI.kinetic && (jd.role === 'tank' || jd.role === 'giant')) dmg *= 1.4;
+    // Cinderguard doctrine: hotter incendiary / burn damage
+    if (p.team === TEAM.PLAYER && (p.muni === MUNI.incendiary || p.dtype === 'dot') && this.state.factionBonus.incendiaryBonus) dmg *= this.state.factionBonus.incendiaryBonus;
     // damage-profile role nudges on top of the emergent mechanics
     if (p.dtype === 'splash' && jd.role === 'chaff') dmg *= 1.15;
     if (p.dtype === 'splash' && jd.role === 'giant') dmg *= 0.7;
