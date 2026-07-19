@@ -20,7 +20,7 @@ function findChrome() {
 
 const server = spawn('node', [path.join(ROOT, 'serve.js'), String(PORT)], { stdio: 'ignore' });
 await wait(700);
-const browser = await chromium.launch({ headless: true, executablePath: findChrome(), args: ['--no-sandbox'] });
+const browser = await chromium.launch({ headless: true, executablePath: findChrome(), args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swapchain'] });
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
@@ -52,12 +52,19 @@ await page.evaluate(() => {
     U.spawn(P[i % P.length], 0, fx + 2 + (i % 8), cy - 14 + (i % 28));
     U.spawn(E[i % E.length], 1, fx + 16 + (i % 8), cy - 14 + (i % 28));
   }
-  g.camera.x = fx + 9; g.camera.y = cy; g.camera.zoom = 0.72;
+  g.renderer.controls.target.set(fx + 6, 0, cy);
+  g.renderer.camera.position.set(fx + 6 - 22, 30, cy + 26);
+  g.renderer.controls.update();
   g.loop.setSpeed(1); g.loop.setPaused(false);
 });
 await wait(3500); // let the battle rage at real speed
 await page.screenshot({ path: path.join(OUT, 'battle-wide.png') });
-await page.evaluate(() => { const g = window.GAME; g.camera.zoom = 1.4; g.camera.x = g.state.world.frontierX + 8; });
+await page.evaluate(() => {
+  const g = window.GAME, fx = g.state.world.frontierX, cy = g.state.core.y;
+  g.renderer.controls.target.set(fx + 8, 0, cy);
+  g.renderer.camera.position.set(fx - 2, 14, cy + 12);
+  g.renderer.controls.update();
+});
 await wait(1200);
 await page.screenshot({ path: path.join(OUT, 'battle-close.png') });
 

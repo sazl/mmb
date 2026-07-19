@@ -25,7 +25,7 @@ export class ResearchSystem {
         const packKey = this._nextPack(b);
         if (!packKey) { b._consume = 0; break; }
         b._consume -= 1;
-        s.research += (PACK_POINTS[packKey] || 3) * (s.factionBonus.researchMult || 1);
+        s.research += (PACK_POINTS[packKey] || 3) * (s.factionBonus.researchMult || 1) * (s.researchMult || 1);
         b._working = true;
       }
     }
@@ -67,24 +67,26 @@ export class ResearchSystem {
   }
 }
 
-// Recompute all army-wide multipliers from the unlocked tech set (idempotent).
+// Recompute all army-wide multipliers from the unlocked tech set + chosen doctrine (idempotent).
 export function recomputeEffects(s) {
   s.beltSpeedMult = 1;
   s.machineSpeedMult = 1;
   s.incomeMult = 1;
   s.playerDamageMult = 1;
   s.playerArmorBonus = 0;
-  for (const id of s.tech.unlocked) {
-    const t = getTech(id);
-    if (!t) continue;
-    for (const eff of (t.effects || [])) {
+  s.researchMult = 1;
+  const apply = (effects) => {
+    for (const eff of (effects || [])) {
       switch (eff.type) {
         case 'beltSpeed': s.beltSpeedMult = Math.max(s.beltSpeedMult, eff.v); break;
         case 'machineSpeed': s.machineSpeedMult *= eff.v; break;
         case 'income': s.incomeMult *= eff.v; break;
         case 'playerDamage': s.playerDamageMult *= eff.v; break;
         case 'playerArmor': s.playerArmorBonus += eff.v; break;
+        case 'research': s.researchMult *= eff.v; break;
       }
     }
-  }
+  };
+  if (s.doctrine) apply(s.doctrine.effects);
+  for (const id of s.tech.unlocked) { const t = getTech(id); if (t) apply(t.effects); }
 }

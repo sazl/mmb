@@ -29,8 +29,10 @@ function rr(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 const ARC = '#8affc1';   // Arc Dynamics energy accent
-const FIRE = '#ff7a3c';  // Hive incendiary accent
+const FIRE = '#ff7a3c';  // Hive / Cinder incendiary accent
 const EMBER = '#ffb347';
+const EMP = '#7fdfff';     // Nomad EMP / disruption arc
+const SALVAGE = '#c79a5b'; // Nomad patched-metal accent
 
 export const EXTRA_UNITS = [
   // =================================================================================
@@ -90,7 +92,7 @@ export const EXTRA_UNITS = [
     dps: 12, atkInterval: 0.6, splashRadius: 0, packSize: 1, tech: 'steel',
     build: { time: 5, in: { steel_frame: 1, circuit: 2, gear: 1 } },
     upgrades: ['reinforced', 'range', 'elite'],
-    // NOTE: repair aura is not yet simulated in combat.js — flagged for wiring (support.type='repair').
+    // Repair aura is simulated in combat.js (_repairPulse, support.type='repair').
     support: { type: 'repair', radius: 4, hps: 14 },
     desc: 'Repair rig that keeps a line alive: a light defensive gun for self-protection, but its real value is mending nearby friendly armor. Cheap to snipe or dive if left unescorted.',
     draw: (ctx, s, team, t = 0) => {
@@ -226,7 +228,7 @@ export const EXTRA_UNITS = [
     key: 'disruptor', name: 'Disruptor', faction: 'arc', role: 'support', cost: 180,
     hp: 120, armor: 0, shield: 60, speed: 1.8, targets: 'both', damage: 'multi', range: 'med',
     dps: 14, atkInterval: 1.0, splashRadius: 1.4, packSize: 1, tech: 'chemistry',
-    // NOTE: EMP stun / shield-strip aura is not simulated yet — flagged for wiring (support.type='emp').
+    // EMP stun / shield-strip aura is simulated in combat.js (_empPulse, support.type='emp').
     support: { type: 'emp', radius: 3, stun: 1.2 },
     build: { time: 5, in: { steel_frame: 1, circuit: 2, silicon_wafer: 1 } },
     upgrades: ['emp', 'energy_shield', 'range'],
@@ -324,7 +326,7 @@ export const EXTRA_UNITS = [
     key: 'hivelord', name: 'Hive Lord', faction: 'hive', role: 'giant', cost: 560,
     hp: 1200, armor: 8, shield: 0, speed: 0.7, targets: 'both', damage: 'splash', range: 'med',
     dps: 48, atkInterval: 1.2, splashRadius: 1.8, packSize: 1, tech: 'chemistry',
-    // NOTE: War-Factory spawning is not simulated yet — flagged for wiring (spawns swarmlings over time).
+    // War-Factory spawning is simulated in combat.js (_spawnPulse, birthing swarmlings over time).
     spawns: { unit: 'swarmling', every: 5, count: 2 },
     build: { time: 11, in: { steel_frame: 7, adv_circuit: 2, incendiary_gel: 2 } },
     upgrades: ['ignition', 'reinforced', 'range'],
@@ -359,7 +361,7 @@ export const EXTRA_UNITS = [
     key: 'spore', name: 'Spore', faction: 'hive', role: 'support', cost: 150,
     hp: 130, armor: 0, shield: 0, speed: 1.5, targets: 'ground', damage: 'dot', range: 'med',
     dps: 12, atkInterval: 0.9, splashRadius: 1.6, packSize: 1, tech: 'munitions',
-    // NOTE: accelerant aura (buff nearby hive damage) is not simulated yet — flagged for wiring.
+    // Accelerant aura (buffs nearby friendly damage) is simulated in combat.js (_accelerantPulse).
     support: { type: 'accelerant', radius: 4, dmgMul: 1.2 },
     build: { time: 5, in: { steel_frame: 1, incendiary_gel: 2 } },
     upgrades: ['ignition', 'range', 'elite'],
@@ -476,6 +478,240 @@ export const EXTRA_UNITS = [
       ctx.fillStyle = c.dark; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(s * (0.28 + i * 0.12), s * 0.24); ctx.lineTo(s * (0.34 + i * 0.12), s * 0.12); ctx.lineTo(s * (0.4 + i * 0.12), s * 0.24); ctx.closePath(); ctx.fill(); }
       ctx.fillStyle = c.glow; ctx.fillRect(s * 0.62, s * 0.46, s * 0.28, s * 0.1);
       ctx.beginPath(); ctx.arc(s * 0.44, s * 0.5, s * 0.08, 0, 7); ctx.fill();
+    },
+  },
+
+  // =================================================================================
+  // CINDER LEGION — heavy molten-industrial: thick armor, incendiary 'dot', and siege.
+  // Leans on burn (paired with splash so the fire spreads) and the toughest plate around.
+  // Faction key 'cinder' is defined in factions.js by the factions pass.
+  // =================================================================================
+  {
+    key: 'slagling', name: 'Slagling', faction: 'cinder', role: 'chaff', cost: 65,
+    hp: 70, armor: 1, shield: 0, speed: 2.6, targets: 'ground', damage: 'single', range: 'melee',
+    dps: 18, atkInterval: 0.5, splashRadius: 0, packSize: 5,
+    build: { time: 2.2, in: { ferron_plate: 2, coke: 1 } },
+    upgrades: ['acid', 'loose_formation', 'mass_produce'],
+    desc: 'A molten-cored crawler that runs too hot to die easy — a sliver of armor shrugs off the chip fire that melts lesser chaff, then it floods the line. Real splash still erases the whole pack.',
+    draw: (ctx, s, team, t = 0) => {
+      const c = tint(team);
+      ctx.fillStyle = c.dark; rr(ctx, s * 0.32, s * 0.4, s * 0.36, s * 0.3, s * 0.06); ctx.fill();
+      ctx.fillStyle = FIRE; ctx.fillRect(s * 0.36, s * 0.52, s * 0.28, s * 0.05);
+      ctx.strokeStyle = c.dark; ctx.lineWidth = s * 0.05;
+      for (let i = -1; i <= 1; i += 2) { ctx.beginPath(); ctx.moveTo(s * 0.5, s * 0.55); ctx.lineTo(s * 0.5 + i * s * 0.3, s * 0.4); ctx.stroke(); ctx.beginPath(); ctx.moveTo(s * 0.5, s * 0.55); ctx.lineTo(s * 0.5 + i * s * 0.3, s * 0.72); ctx.stroke(); }
+      ctx.fillStyle = EMBER; ctx.beginPath(); ctx.arc(s * 0.5, s * 0.44, s * 0.05, 0, 7); ctx.fill();
+    },
+  },
+  {
+    key: 'magmaback', name: 'Magmaback', faction: 'cinder', role: 'line', cost: 150,
+    hp: 200, armor: 3, shield: 0, speed: 1.3, targets: 'ground', damage: 'dot', range: 'med',
+    dps: 30, atkInterval: 0.8, splashRadius: 1.3, packSize: 1, tech: 'munitions',
+    build: { time: 4.5, in: { steel_frame: 1, incendiary_gel: 2, ferron_plate: 1 } },
+    upgrades: ['ignition', 'he_ammo', 'range'],
+    desc: 'Armored flame-line that hoses burning slag over a small area — spreading fire plus honest plate let it anchor a push against swarms. Long snipers and big alpha that ignore the burn undo it.',
+    draw: (ctx, s, team, t = 0) => {
+      const c = tint(team);
+      ctx.fillStyle = c.dark; rr(ctx, s * 0.28, s * 0.42, s * 0.4, s * 0.34, s * 0.05); ctx.fill();
+      ctx.fillStyle = FIRE; ctx.fillRect(s * 0.32, s * 0.5, s * 0.06, s * 0.2); ctx.fillRect(s * 0.6, s * 0.5, s * 0.06, s * 0.2);
+      ctx.fillStyle = c.main; ctx.fillRect(s * 0.64, s * 0.5, s * 0.18, s * 0.08);
+      ctx.fillStyle = EMBER; ctx.beginPath(); ctx.moveTo(s * 0.82, s * 0.46); ctx.lineTo(s * 0.94, s * 0.54); ctx.lineTo(s * 0.82, s * 0.62); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = c.glow; ctx.beginPath(); ctx.arc(s * 0.44, s * 0.4, s * 0.05, 0, 7); ctx.fill();
+    },
+  },
+  {
+    key: 'pyroclast', name: 'Pyroclast', faction: 'cinder', role: 'artillery', cost: 210,
+    hp: 160, armor: 1, shield: 0, speed: 0.9, targets: 'ground', damage: 'dot', range: 'long',
+    dps: 42, atkInterval: 1.7, splashRadius: 2.3, packSize: 1, tech: 'siege_ordnance',
+    build: { time: 6, in: { steel_frame: 2, incendiary_gel: 3, coke: 1 } },
+    upgrades: ['ignition', 'he_ammo', 'range'],
+    desc: 'Siege mortar that lobs molten shells into a wide, lingering burn — erases clustered chaff and light lines from range. Slow and soft-bodied; a fast diver reaching the backline shuts it down.',
+    draw: (ctx, s, team, t = 0) => {
+      const c = tint(team);
+      ctx.fillStyle = c.dark; rr(ctx, s * 0.28, s * 0.5, s * 0.44, s * 0.26, s * 0.05); ctx.fill();
+      ctx.save(); ctx.translate(s * 0.5, s * 0.5); ctx.rotate(-0.6); ctx.fillStyle = c.dark; rr(ctx, -s * 0.08, -s * 0.3, s * 0.16, s * 0.34, s * 0.03); ctx.fill();
+      ctx.fillStyle = FIRE; ctx.beginPath(); ctx.arc(0, -s * 0.28, s * 0.08, 0, 7); ctx.fill(); ctx.restore();
+      ctx.fillStyle = EMBER; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(s * (0.34 + i * 0.12), s * 0.64, s * 0.035, 0, 7); ctx.fill(); }
+    },
+  },
+  {
+    key: 'basalt', name: 'Basalt', faction: 'cinder', role: 'tank', cost: 240,
+    hp: 600, armor: 8, shield: 0, speed: 1.4, targets: 'ground', damage: 'single', range: 'short',
+    dps: 55, atkInterval: 0.9, splashRadius: 0, packSize: 1, tech: 'plating',
+    build: { time: 6.5, in: { steel_frame: 4, ferron_plate: 3, gear: 2 } },
+    upgrades: ['reinforced', 'energy_absorb', 'magnetic'],
+    desc: 'A rolling slab of siege armor — the thickest plate in the Legion shrugs off rapid chip while its heavy gun cracks tanks. Big single alpha and ramp beams punch through; swarms simply kite it.',
+    draw: (ctx, s, team, t = 0) => {
+      const c = tint(team);
+      ctx.fillStyle = c.dark; rr(ctx, s * 0.22, s * 0.44, s * 0.56, s * 0.32, s * 0.05); ctx.fill();
+      ctx.fillStyle = c.dark; rr(ctx, s * 0.34, s * 0.34, s * 0.32, s * 0.2, s * 0.04); ctx.fill();
+      ctx.fillStyle = '#0c0e12'; ctx.fillRect(s * 0.62, s * 0.4, s * 0.28, s * 0.06);
+      ctx.fillStyle = FIRE; ctx.fillRect(s * 0.26, s * 0.5, s * 0.48, s * 0.04); ctx.fillRect(s * 0.26, s * 0.66, s * 0.48, s * 0.04);
+      ctx.fillStyle = EMBER; ctx.beginPath(); ctx.arc(s * 0.4, s * 0.44, s * 0.04, 0, 7); ctx.fill();
+    },
+  },
+  {
+    key: 'caldera', name: 'Caldera', faction: 'cinder', role: 'giant', cost: 520,
+    hp: 1300, armor: 10, shield: 0, speed: 0.6, targets: 'both', damage: 'dot', range: 'med',
+    dps: 52, atkInterval: 1.0, splashRadius: 2.0, packSize: 1, tech: 'processors',
+    build: { time: 11, in: { steel_frame: 8, adv_circuit: 2, incendiary_gel: 3 } },
+    upgrades: ['ignition', 'reinforced', 'range'],
+    desc: 'A walking volcano that vents fire on ground and air alike, splashing burning ash across the field. Grand and near-unkillable up front; cheap chaff distracts it and big alpha melts its armor.',
+    draw: (ctx, s, team, t = 0) => {
+      const c = tint(team);
+      ctx.fillStyle = c.dark; ctx.beginPath(); ctx.moveTo(s * 0.2, s * 0.78); ctx.lineTo(s * 0.34, s * 0.34); ctx.lineTo(s * 0.66, s * 0.34); ctx.lineTo(s * 0.8, s * 0.78); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = FIRE; ctx.beginPath(); ctx.ellipse(s * 0.5, s * 0.34, s * 0.16, s * 0.05, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = EMBER; ctx.beginPath(); ctx.ellipse(s * 0.5, s * 0.34, s * 0.08, s * 0.03, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = FIRE; ctx.lineWidth = s * 0.04; ctx.beginPath(); ctx.moveTo(s * 0.42, s * 0.4); ctx.lineTo(s * 0.36, s * 0.72); ctx.stroke(); ctx.beginPath(); ctx.moveTo(s * 0.58, s * 0.4); ctx.lineTo(s * 0.64, s * 0.72); ctx.stroke();
+    },
+  },
+  {
+    key: 'pyrewing', name: 'Pyrewing', faction: 'cinder', role: 'air', cost: 170,
+    hp: 110, armor: 1, shield: 0, speed: 2.6, targets: 'ground', damage: 'dot', range: 'short',
+    dps: 28, atkInterval: 0.6, splashRadius: 1.1, packSize: 2, flying: true, tech: 'munitions',
+    build: { time: 4.5, in: { steel_frame: 1, incendiary_gel: 2, cuprum_wire: 1 } },
+    upgrades: ['ignition', 'aerial_spec', 'anti_air'],
+    desc: 'Low-flying firebomber that strafes the ground with spreading flame and cannot be touched by ground-only guns. The enemy needs anti-air to answer; massed flak burns it out of the sky.',
+    draw: (ctx, s, team, t = 0) => {
+      const c = tint(team);
+      ctx.fillStyle = c.dark; ctx.beginPath(); ctx.moveTo(s * 0.5, s * 0.24); ctx.lineTo(s * 0.66, s * 0.6); ctx.lineTo(s * 0.5, s * 0.52); ctx.lineTo(s * 0.34, s * 0.6); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = c.dark; ctx.fillRect(s * 0.2, s * 0.44, s * 0.6, s * 0.08);
+      ctx.fillStyle = FIRE; ctx.beginPath(); ctx.arc(s * 0.5, s * 0.56, s * 0.06, 0, 7); ctx.fill();
+      ctx.fillStyle = EMBER; ctx.beginPath(); ctx.arc(s * 0.5, s * 0.34, s * 0.04, 0, 7); ctx.fill();
+    },
+  },
+  {
+    key: 'crucible', name: 'Crucible', faction: 'cinder', role: 'support', cost: 170,
+    hp: 150, armor: 2, shield: 0, speed: 1.2, targets: 'ground', damage: 'dot', range: 'med',
+    dps: 12, atkInterval: 0.9, splashRadius: 1.4, packSize: 1, tech: 'munitions',
+    // Accelerant aura (buffs nearby friendly damage) is simulated in combat.js (_accelerantPulse).
+    support: { type: 'accelerant', radius: 4, dmgMul: 1.25 },
+    build: { time: 5, in: { steel_frame: 1, incendiary_gel: 2, coke: 1 } },
+    upgrades: ['ignition', 'range', 'elite'],
+    desc: 'A mobile forge that superheats the air — a weak burn on its own, but once stoked it accelerates every nearby Cinder unit\'s incendiary damage. The engine of a siege push; squishy, so screen it with plate.',
+    draw: (ctx, s, team, t = 0) => {
+      const c = tint(team);
+      ctx.fillStyle = c.dark; rr(ctx, s * 0.32, s * 0.5, s * 0.36, s * 0.26, s * 0.05); ctx.fill();
+      ctx.fillStyle = c.dark; rr(ctx, s * 0.38, s * 0.34, s * 0.24, s * 0.2, s * 0.04); ctx.fill();
+      ctx.fillStyle = FIRE; ctx.beginPath(); ctx.ellipse(s * 0.5, s * 0.36, s * 0.09, s * 0.04, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = EMBER; for (let i = 0; i < 3; i++) { const a = (t || 0) * 2 + i * 2.1; ctx.beginPath(); ctx.arc(s * 0.5 + Math.cos(a) * s * 0.06, s * 0.28 - i * s * 0.04, s * 0.025, 0, 7); ctx.fill(); }
+    },
+  },
+
+  // =================================================================================
+  // NOMAD CARAVAN — scrappy salvaged hover-craft: fast, shielded, EMP/disruption and
+  // hit-and-run. Shields on nearly everything; the Jammer strips the enemy's in turn.
+  // Faction key 'nomad' is defined in factions.js by the factions pass.
+  // =================================================================================
+  {
+    key: 'dustrunner', name: 'Dustrunner', faction: 'nomad', role: 'chaff', cost: 70,
+    hp: 45, armor: 0, shield: 30, speed: 3.4, targets: 'ground', damage: 'single', range: 'short',
+    dps: 16, atkInterval: 0.4, splashRadius: 0, packSize: 5,
+    build: { time: 2.2, in: { ferron_plate: 1, cuprum_wire: 1, plastic: 1 } },
+    upgrades: ['energy_shield', 'loose_formation', 'mass_produce'],
+    desc: 'Salvaged hover-buggies that swarm in from the flanks, each riding a light shield that eats the first shot — brutal against single-target snipers. Rapid fire and splash strip the shields and scatter them.',
+    draw: (ctx, s, team, t = 0) => {
+      const c = tint(team);
+      ctx.fillStyle = c.main; rr(ctx, s * 0.3, s * 0.42, s * 0.42, s * 0.24, s * 0.05); ctx.fill();
+      ctx.fillStyle = SALVAGE; ctx.fillRect(s * 0.5, s * 0.4, s * 0.16, s * 0.12);
+      ctx.fillStyle = c.dark; ctx.fillRect(s * 0.62, s * 0.48, s * 0.24, s * 0.05);
+      ctx.globalAlpha = 0.5; ctx.fillStyle = EMP; rr(ctx, s * 0.3, s * 0.66, s * 0.42, s * 0.06, s * 0.03); ctx.fill(); ctx.globalAlpha = 1;
+      ctx.fillStyle = c.glow; ctx.beginPath(); ctx.arc(s * 0.42, s * 0.5, s * 0.05, 0, 7); ctx.fill();
+    },
+  },
+  {
+    key: 'scrapjack', name: 'Scrapjack', faction: 'nomad', role: 'line', cost: 140,
+    hp: 150, armor: 1, shield: 50, speed: 2.4, targets: 'both', damage: 'single', range: 'med',
+    dps: 30, atkInterval: 0.3, splashRadius: 0, packSize: 2, tech: 'steel',
+    build: { time: 4, in: { steel_frame: 1, gear: 2, plastic: 1 } },
+    upgrades: ['energy_shield', 'range', 'reinforced'],
+    desc: 'Fast shielded skirmisher bodged from spare parts — rapid autocannons rake ground and air, the shield tanks the opening hit, then it kites away. Heavy splash catches it if it ever lingers.',
+    draw: (ctx, s, team, t = 0) => {
+      const c = tint(team);
+      ctx.fillStyle = c.main; rr(ctx, s * 0.28, s * 0.44, s * 0.44, s * 0.24, s * 0.05); ctx.fill();
+      ctx.fillStyle = SALVAGE; ctx.fillRect(s * 0.3, s * 0.36, s * 0.18, s * 0.1);
+      ctx.fillStyle = c.dark; ctx.fillRect(s * 0.6, s * 0.44, s * 0.26, s * 0.05); ctx.fillRect(s * 0.6, s * 0.54, s * 0.26, s * 0.05);
+      ctx.globalAlpha = 0.4; ctx.strokeStyle = EMP; ctx.lineWidth = s * 0.03; ctx.beginPath(); ctx.arc(s * 0.5, s * 0.54, s * 0.26, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.fillStyle = c.glow; ctx.beginPath(); ctx.arc(s * 0.4, s * 0.52, s * 0.05, 0, 7); ctx.fill();
+    },
+  },
+  {
+    key: 'railkite', name: 'Railkite', faction: 'nomad', role: 'artillery', cost: 160,
+    hp: 100, armor: 0, shield: 40, speed: 1.4, targets: 'ground', damage: 'single', range: 'vlong',
+    dps: 88, atkInterval: 2.3, splashRadius: 0, packSize: 1, tech: 'chemistry',
+    build: { time: 5.5, in: { steel_frame: 2, circuit: 2, cuprum_wire: 2 } },
+    upgrades: ['emp_shot', 'elite', 'range'],
+    desc: 'A jury-rigged railgun on a hover-sled: one hammering shot deletes a giant, and it repositions before counter-battery lands. Its shield buys one mistake; a diver reaching it ends the show.',
+    draw: (ctx, s, team, t = 0) => {
+      const c = tint(team);
+      ctx.fillStyle = c.main; rr(ctx, s * 0.3, s * 0.46, s * 0.3, s * 0.24, s * 0.05); ctx.fill();
+      ctx.fillStyle = c.dark; ctx.fillRect(s * 0.4, s * 0.36, s * 0.5, s * 0.05);
+      ctx.strokeStyle = EMP; ctx.lineWidth = s * 0.03; ctx.beginPath(); ctx.moveTo(s * 0.4, s * 0.34); ctx.lineTo(s * 0.88, s * 0.34); ctx.stroke();
+      ctx.fillStyle = c.glow; ctx.beginPath(); ctx.arc(s * 0.88, s * 0.37, s * 0.04, 0, 7); ctx.fill();
+      ctx.fillStyle = SALVAGE; ctx.fillRect(s * 0.26, s * 0.4, s * 0.1, s * 0.14);
+    },
+  },
+  {
+    key: 'junkwall', name: 'Junkwall', faction: 'nomad', role: 'tank', cost: 230,
+    hp: 400, armor: 3, shield: 160, speed: 1.8, targets: 'ground', damage: 'single', range: 'short',
+    dps: 42, atkInterval: 0.7, splashRadius: 0, packSize: 1, tech: 'chemistry',
+    build: { time: 6, in: { steel_frame: 3, plastic: 2, circuit: 1 } },
+    upgrades: ['reinforced', 'energy_shield', 'magnetic'],
+    desc: 'A rolling barricade of patched plating behind a fat shield generator — it soaks the alpha and holds the gap while faster raiders flank. Rapid fire pops the shield then whittles the junk beneath.',
+    draw: (ctx, s, team, t = 0) => {
+      const c = tint(team);
+      ctx.fillStyle = c.dark; rr(ctx, s * 0.24, s * 0.42, s * 0.5, s * 0.34, s * 0.05); ctx.fill();
+      ctx.fillStyle = SALVAGE; ctx.fillRect(s * 0.28, s * 0.34, s * 0.2, s * 0.14); ctx.fillStyle = c.main; ctx.fillRect(s * 0.52, s * 0.36, s * 0.18, s * 0.12);
+      ctx.globalAlpha = 0.5; ctx.fillStyle = EMP; rr(ctx, s * 0.66, s * 0.28, s * 0.12, s * 0.5, s * 0.04); ctx.fill(); ctx.globalAlpha = 1;
+      ctx.fillStyle = c.main; rr(ctx, s * 0.64, s * 0.32, s * 0.07, s * 0.42, s * 0.03); ctx.fill();
+      ctx.fillStyle = c.glow; ctx.beginPath(); ctx.arc(s * 0.4, s * 0.5, s * 0.06, 0, 7); ctx.fill();
+    },
+  },
+  {
+    key: 'overlander', name: 'Overlander', faction: 'nomad', role: 'giant', cost: 500,
+    hp: 1050, armor: 6, shield: 180, speed: 0.7, targets: 'both', damage: 'multi', range: 'med',
+    dps: 48, atkInterval: 0.6, splashRadius: 1.6, packSize: 1, tech: 'processors',
+    build: { time: 10.5, in: { steel_frame: 7, adv_circuit: 2, processor: 1 } },
+    upgrades: ['range', 'energy_absorb', 'diffusion'],
+    desc: 'A salvaged land-fortress bristling with scatterguns that rake ground and air, wrapped in a heavy shield. Grinds forward as the caravan\'s anchor; sustained alpha through the shield brings it down.',
+    draw: (ctx, s, team, t = 0) => {
+      const c = tint(team);
+      ctx.fillStyle = c.dark; rr(ctx, s * 0.18, s * 0.44, s * 0.64, s * 0.34, s * 0.05); ctx.fill();
+      ctx.fillStyle = SALVAGE; ctx.fillRect(s * 0.24, s * 0.3, s * 0.26, s * 0.16); ctx.fillStyle = c.main; ctx.fillRect(s * 0.54, s * 0.32, s * 0.18, s * 0.14);
+      ctx.strokeStyle = EMP; ctx.lineWidth = s * 0.03; for (let i = 1; i <= 2; i++) { ctx.globalAlpha = 0.7 - i * 0.2; ctx.beginPath(); ctx.arc(s * 0.4, s * 0.3, s * 0.08 * i, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); } ctx.globalAlpha = 1;
+      ctx.fillStyle = c.glow; ctx.beginPath(); ctx.arc(s * 0.4, s * 0.3, s * 0.04, 0, 7); ctx.fill();
+    },
+  },
+  {
+    key: 'mirage', name: 'Mirage', faction: 'nomad', role: 'air', cost: 190,
+    hp: 120, armor: 0, shield: 70, speed: 3.1, targets: 'both', damage: 'single', range: 'med',
+    dps: 32, atkInterval: 0.4, splashRadius: 0, packSize: 2, flying: true, tech: 'chemistry',
+    build: { time: 5, in: { steel_frame: 1, circuit: 2, plastic: 1 } },
+    upgrades: ['energy_shield', 'aerial_spec', 'missile_intercept'],
+    desc: 'A shimmering shielded hover-flyer that hits and runs before the guns swing round — fast enough to pick off backline support. Only anti-air answers it; a flak wall shreds the shield and the frame.',
+    draw: (ctx, s, team, t = 0) => {
+      const c = tint(team);
+      ctx.fillStyle = c.main; ctx.beginPath(); ctx.moveTo(s * 0.5, s * 0.24); ctx.lineTo(s * 0.62, s * 0.62); ctx.lineTo(s * 0.5, s * 0.54); ctx.lineTo(s * 0.38, s * 0.62); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = SALVAGE; ctx.beginPath(); ctx.moveTo(s * 0.5, s * 0.4); ctx.lineTo(s * 0.82, s * 0.5); ctx.lineTo(s * 0.5, s * 0.5); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 0.5; ctx.strokeStyle = EMP; ctx.lineWidth = s * 0.03; ctx.beginPath(); ctx.arc(s * 0.5, s * 0.46, s * 0.28, 0.2, Math.PI - 0.2); ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.fillStyle = c.glow; ctx.beginPath(); ctx.arc(s * 0.5, s * 0.4, s * 0.05, 0, 7); ctx.fill();
+    },
+  },
+  {
+    key: 'jammer', name: 'Jammer', faction: 'nomad', role: 'support', cost: 180,
+    hp: 120, armor: 0, shield: 60, speed: 1.9, targets: 'both', damage: 'single', range: 'med',
+    dps: 12, atkInterval: 1.0, splashRadius: 0, packSize: 1, tech: 'chemistry',
+    // EMP stun / shield-strip aura is simulated in combat.js (_empPulse, support.type='emp').
+    support: { type: 'emp', radius: 3.5, stun: 1.3 },
+    build: { time: 5, in: { steel_frame: 1, circuit: 2, cuprum_wire: 1 } },
+    upgrades: ['emp', 'energy_shield', 'range'],
+    desc: 'Disruption rig topped with an EMP dish: a weak zap on its own, but once wired it stuns clusters and strips their shields — cracking tanks and giants open for the caravan. Fragile; keep it behind the wall.',
+    draw: (ctx, s, team, t = 0) => {
+      const c = tint(team);
+      ctx.fillStyle = c.dark; rr(ctx, s * 0.34, s * 0.52, s * 0.32, s * 0.24, s * 0.05); ctx.fill();
+      ctx.fillStyle = c.main; ctx.beginPath(); ctx.arc(s * 0.5, s * 0.5, s * 0.16, Math.PI, 0); ctx.fill();
+      ctx.strokeStyle = EMP; ctx.lineWidth = s * 0.025; for (let i = 1; i <= 3; i++) { ctx.globalAlpha = 0.75 - i * 0.18; ctx.beginPath(); ctx.arc(s * 0.5, s * 0.46, s * 0.1 * i, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); } ctx.globalAlpha = 1;
+      ctx.fillStyle = SALVAGE; ctx.fillRect(s * 0.6, s * 0.44, s * 0.12, s * 0.1);
+      ctx.fillStyle = c.glow; ctx.beginPath(); ctx.arc(s * 0.5, s * 0.48, s * 0.05, 0, 7); ctx.fill();
     },
   },
 ];

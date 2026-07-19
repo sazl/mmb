@@ -7,6 +7,7 @@ import { getItem } from '../factory/items.js';
 import { getUnit, playerUnits } from '../military/units.js';
 import { upgradesFor, ownsUpgrade, purchaseUpgrade } from '../military/upgrades.js';
 import { techList } from '../tech/techtree.js';
+import { STRATAGEMS, getStratagem } from '../military/stratagems.js';
 import { THEME } from '../core/config.js';
 import { EV } from '../core/events.js';
 import { RewardCards } from './cards.js';
@@ -33,9 +34,53 @@ export class HUD {
     this.codex = new Codex(state, game);
     this._buildTopbar();
     this._buildToolbar();
+    this._buildStratBar();
     this._initMinimap();
     this._initBrownoutFlash();
     this._wireHotkeys();
+  }
+
+  // ---------------- Stratagem bar (active abilities) ----------------
+  _buildStratBar() {
+    let bar = document.getElementById('stratagem-bar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'stratagem-bar'; bar.className = 'stratagem-bar';
+      (document.getElementById('hud') || document.body).appendChild(bar);
+    }
+    bar.innerHTML = '';
+    this.stratEls = {};
+    for (const sg of STRATAGEMS) {
+      const btn = document.createElement('button');
+      btn.className = 'stratagem-btn';
+      btn.innerHTML = `<div class="sg-fill"></div><div class="sg-ico">${sg.icon}</div><div class="sg-name">${sg.name}</div><div class="sg-cd" style="display:none"></div>`;
+      btn.title = `${sg.name} — ${sg.desc} (cooldown ${sg.cd}s)`;
+      btn.onclick = () => this.game.useStratagem(sg.id);
+      bar.appendChild(btn);
+      this.stratEls[sg.id] = btn;
+    }
+    this.stratBar = bar;
+  }
+
+  refreshStratagems() {
+    if (!this.stratEls) return;
+    const s = this.state;
+    for (const sg of STRATAGEMS) {
+      const btn = this.stratEls[sg.id];
+      if (!btn) continue;
+      const cd = s.stratCd[sg.id] || 0;
+      const cdEl = btn.querySelector('.sg-cd');
+      const fill = btn.querySelector('.sg-fill');
+      const armed = this.game._armedStrat === sg.id;
+      btn.classList.toggle('armed', armed);
+      btn.classList.toggle('ready', cd <= 0 && !armed);
+      if (cd > 0) {
+        cdEl.style.display = 'flex'; cdEl.textContent = Math.ceil(cd);
+        fill.style.height = Math.min(100, (cd / sg.cd) * 100) + '%';
+      } else {
+        cdEl.style.display = 'none'; fill.style.height = '0%';
+      }
+    }
   }
 
   // ---------------- Topbar ----------------
@@ -371,8 +416,9 @@ export class HUD {
       const r = canvas.getBoundingClientRect();
       const sx = (e.clientX - r.left) * (canvas.width / r.width);
       const sy = (e.clientY - r.top) * (canvas.height / r.height);
-      const w = this.game.camera.screenToWorld(sx, sy);
-      const hits = this.state.units ? this.state.units.areaDamage(w.x, w.y, 6, 600, 1) : 0;
+      const w = this.game.renderer.screenToTile(sx, sy);
+      if (!w) { this._disarmOrbital(); return; }
+      const hits = this.state.units ? this.state.units.areaDamage(w.fx, w.fz, 6, 600, 1) : 0;
       this.state.orbitalStrikes = Math.max(0, (this.state.orbitalStrikes || 0) - 1);
       if (this.state.audio && this.state.audio._noise) this.state.audio._noise(0.55, 0.4, 260);
       this.state.bus.emit(EV.NOTIFY, { text: `Orbital strike — ${hits} hostile${hits === 1 ? '' : 's'} hit`, kind: 'good' });
@@ -431,7 +477,7 @@ export class HUD {
       const r = this.miniCanvas.getBoundingClientRect();
       const wx = (ev.clientX - r.left) / r.width * W.w;
       const wy = (ev.clientY - r.top) / r.height * W.h;
-      this.game.camera.x = wx; this.game.camera.y = wy; this.game.camera.clamp();
+      this.game.renderer.focusTile(wx, wy);
     };
   }
 
@@ -456,7 +502,7 @@ export class HUD {
       g.fillRect(U.x[i] * sc, U.y[i] * sc, 1.5, 1.5);
     }
     // camera view box
-    const vb = this.game.camera.visibleBounds();
+    const vb = this.game.renderer.visibleBounds();
     g.strokeStyle = 'rgba(255,255,255,0.4)'; g.lineWidth = 1;
     g.strokeRect(vb.x0 * sc, vb.y0 * sc, (vb.x1 - vb.x0) * sc, (vb.y1 - vb.y0) * sc);
   }
@@ -475,7 +521,7 @@ export class HUD {
   // ---------------- Frame update ----------------
   update(dt, loop) {
     this._acc += dt;
-    if (this._acc >= 0.12) { this._acc = 0; this._updateTopbar(loop); if (this.selectedBuilding != null) { const b = this.state.buildings.get(this.selectedBuilding); if (b) this._refreshSelectedLive(b); } if (this.researchOpen || this.unitsOpen) this._updateResearchPts(); }
+    if (this._acc >= 0.12) { this._acc = 0; this._updateTopbar(loop); this.refreshStratagems(); if (this.selectedBuilding != null) { const b = this.state.buildings.get(this.selectedBuilding); if (b) this._refreshSelectedLive(b); } if (this.researchOpen || this.unitsOpen) this._updateResearchPts(); }
     this._miniAcc += dt;
     if (this._miniAcc >= 0.2) { this._miniAcc = 0; this._drawMinimap(); }
   }

@@ -40,6 +40,8 @@ export class ProductionSystem {
       }
     }
 
+    // Cinder Legion vents less pollution: heatMult (<1) softens the Heat→Threat curve.
+    heat *= (s.factionBonus && s.factionBonus.heatMult) || 1;
     s.heat = heat;
     s.heatAccum += heat * dt;
   }
@@ -74,7 +76,7 @@ export class ProductionSystem {
           const take = Math.min(n - mined, w.oreAmount[i]);
           w.oreAmount[i] -= take;
           mined += take;
-          if (w.oreAmount[i] <= 0) w.ore[i] = ORE.NONE;
+          if (w.oreAmount[i] <= 0) { w.ore[i] = ORE.NONE; this.state.bus.emit('ore:depleted', { x: b.x + dx, y: b.y + dy }); }
         }
       }
     }

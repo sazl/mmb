@@ -37,7 +37,12 @@ async function measure(nUnits) {
       U.spawn(['crawler', 'arclight', 'mustang', 'marksman'][i % 4], 0, fx + 4 + (i % 6), cy - 10 + (i % 20));
       U.spawn(['rift_crawler', 'rift_lancer', 'rift_stinger', 'rift_brute'][i % 4], 1, fx + 10 + (i % 6), cy - 10 + (i % 20));
     }
-    g.camera.x = fx + 6; g.camera.y = cy; g.camera.zoom = 0.7;
+    // frame the melee with the 3D camera (the old 2D g.camera was removed in the 3D overhaul)
+    if (g.renderer && g.renderer.camera) {
+      g.renderer.controls.target.set(fx + 6, 0, cy);
+      g.renderer.camera.position.set(fx + 6 - 20, 26, cy + 24);
+      g.renderer.controls.update && g.renderer.controls.update();
+    }
     g.loop.setSpeed(1); g.loop.setPaused(false);
   }, nUnits);
   await wait(1500); // let combat + effects saturate

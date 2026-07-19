@@ -8,6 +8,7 @@ import { GameState, resetIds, nextId } from './state.js';
 import { getBuilding } from '../factory/buildings.js';
 import { recomputeEffects } from '../tech/research.js';
 import { recomputeMods } from '../military/upgrades.js';
+import { getDoctrine } from '../tech/doctrines.js';
 
 export function hasSave() {
   try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; }
@@ -31,6 +32,7 @@ export function saveGame(state) {
   const data = {
     version: SAVE_VERSION,
     faction: state.faction,
+    doctrine: state.doctrine ? state.doctrine.id : null,
     seed: state.seed,
     time: state.time,
     credits: state.credits,
@@ -63,6 +65,7 @@ export function loadGame() {
   resetIds();
   const world = World.deserialize(data.world);
   const state = new GameState({ world, seed: data.seed, faction: data.faction });
+  state.doctrine = data.doctrine ? (getDoctrine(data.doctrine) || null) : null;
   state.time = data.time || 0;
   state.credits = data.credits || 0;
   state.research = data.research || 0;

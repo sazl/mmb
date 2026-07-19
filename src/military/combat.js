@@ -52,6 +52,7 @@ export class UnitSystem {
     this.loadout = new Uint8Array(CAP);
     this.burn = new Float32Array(CAP);
     this.burnType = new Uint8Array(CAP);
+    this.dmgAura = new Float32Array(CAP).fill(1); // localized damage buff from accelerant support (decays to 1)
     this.count = 0;
     this.free = [];
     this._scratch = [];
@@ -84,10 +85,10 @@ export class UnitSystem {
     this.x[i] = x; this.y[i] = y; this.px[i] = x; this.py[i] = y;
     this.hp[i] = def.hp; this.sh[i] = def.shield || 0; this.shTimer[i] = 0;
     this.cd[i] = Math.random() * 0.3; this.ramp[i] = 0; this.rampTgt[i] = -1;
-    this.tgt[i] = -1; this.tgtB[i] = -1; this.burn[i] = 0;
+    this.tgt[i] = -1; this.tgtB[i] = -1; this.burn[i] = 0; this.dmgAura[i] = 1;
     // loadout: units may carry a base munition matching their damage flavour
     this.loadout[i] = 0;
-    if (team === TEAM.PLAYER) this.state.stats.unitsProduced;
+    // (unit production is counted in production.js when the pod is crafted, not on deploy)
     this.state.bus.emit(EV.UNIT_DEPLOYED, { i, key, team });
     return i;
   }
@@ -100,7 +101,9 @@ export class UnitSystem {
     this.flashes.push({ x: this.x[i], y: this.y[i], r: def.role === 'giant' ? 2.4 : 1.2, t: 0, life: 0.5, color: this.team[i] === TEAM.ENEMY ? THEME.enemy : THEME.friendly, big: def.role === 'giant' });
     if (this.team[i] === TEAM.ENEMY) {
       this.state.stats.enemiesKilled++;
-      this.state.earn(BOUNTY[def.role] || 6);
+      // Nomad Coalition salvages more credits from every wreck it downs.
+      const salvage = (this.state.factionBonus && this.state.factionBonus.salvageMult) || 1;
+      this.state.earn(Math.round((BOUNTY[def.role] || 6) * salvage));
       this.state.wave.alive = Math.max(0, this.state.wave.alive - 1);
     } else {
       this.state.stats.unitsLost++;
@@ -134,6 +137,8 @@ export class UnitSystem {
         this._damageRaw(i, b);
         if (!this.alive[i]) continue;
       }
+      // accelerant damage-aura fades back to baseline when out of a supporter's radius
+      if (this.dmgAura[i] > 1) this.dmgAura[i] = Math.max(1, this.dmgAura[i] - dt * 0.6);
       if (this.cd[i] > 0) this.cd[i] -= dt;
 
       // validate / acquire target (staggered)
@@ -163,7 +168,11 @@ export class UnitSystem {
         }
       }
       // support auras & spawner giants (staggered so they're cheap)
-      if (def.support && def.support.type === 'repair' && (tick + i) % 10 === 0) this._repairPulse(i, def);
+      if (def.support && (tick + i) % 10 === 0) {
+        if (def.support.type === 'repair') this._repairPulse(i, def);
+        else if (def.support.type === 'emp') this._empPulse(i, def);
+        else if (def.support.type === 'accelerant') this._accelerantPulse(i, def);
+      }
       if (def.spawns && (tick + i) % Math.max(20, Math.round((def.spawns.every || 5) * 20)) === 0) this._spawnPulse(i, def);
       // clamp to field
       if (this.y[i] < 0.4) this.y[i] = 0.4; else if (this.y[i] > W.h - 0.4) this.y[i] = W.h - 0.4;
@@ -208,6 +217,37 @@ export class UnitSystem {
     }
   }
 
+  // EMP support (disruptor/jammer): strip shields and jam weapons of nearby enemies so they
+  // can't return fire for `stun` seconds. Reuses the attack-cooldown timer (no per-unit stun state).
+  _empPulse(i, def) {
+    const r = def.support.radius || 3;
+    const stun = def.support.stun || 1.0;
+    const enemyTeam = this.team[i] === TEAM.PLAYER ? TEAM.ENEMY : TEAM.PLAYER;
+    const out = this.grid.query(this.x[i], this.y[i], r, this._scratch);
+    for (let k = 0; k < out.length; k++) {
+      const j = out[k];
+      if (!this.alive[j] || this.team[j] !== enemyTeam) continue;
+      if (Math.hypot(this.x[j] - this.x[i], this.y[j] - this.y[i]) > r) continue;
+      this.sh[j] = 0; this.shTimer[j] = 0;            // pop shields
+      if (this.cd[j] < stun) this.cd[j] = stun;        // jam weapons (can't fire until it expires)
+    }
+    this.flashes.push({ x: this.x[i], y: this.y[i], r, t: 0, life: 0.3, color: '#8fe6ff', ring: true });
+  }
+
+  // Accelerant support (spore/crucible): grant nearby friendlies a temporary damage boost that
+  // decays once they leave the radius (see the dmgAura decay + _fire multiply).
+  _accelerantPulse(i, def) {
+    const r = def.support.radius || 4;
+    const mul = def.support.dmgMul || 1.2;
+    const out = this.grid.query(this.x[i], this.y[i], r, this._scratch);
+    for (let k = 0; k < out.length; k++) {
+      const j = out[k];
+      if (!this.alive[j] || this.team[j] !== this.team[i] || j === i) continue;
+      if (Math.hypot(this.x[j] - this.x[i], this.y[j] - this.y[i]) > r) continue;
+      if (this.dmgAura[j] < mul) this.dmgAura[j] = mul;
+    }
+  }
+
   // War-Factory-style giants that periodically birth free units.
   _spawnPulse(i, def) {
     const key = def.spawns.unit;
@@ -218,6 +258,12 @@ export class UnitSystem {
       const jy = this.y[i] + (Math.random() - 0.5) * 1.4;
       this.spawn(key, this.team[i], jx, jy);
     }
+  }
+
+  // Active stratagem buff for a team (or null). Combat reads this each tick.
+  _buff(team) {
+    const b = team === TEAM.PLAYER ? this.state.buffs.player : this.state.buffs.enemy;
+    return (b && b.until > this.state.time) ? b : null;
   }
 
   _resetRamp(i) { this.ramp[i] = 0; this.rampTgt[i] = -1; }
@@ -256,7 +302,9 @@ export class UnitSystem {
     // light separation from same-team neighbours to reduce stacking
     const sep = this._separation(i);
     const mod = this.team[i] === TEAM.PLAYER ? this.state.unitMods[def.key] : null;
-    const spd = def.speed * (mod ? mod.speedMul : 1);
+    const bf = this._buff(this.team[i]);
+    const facSpd = this.team[i] === TEAM.PLAYER ? (this.state.factionBonus.moveSpeedMult || 1) : 1;
+    const spd = def.speed * (mod ? mod.speedMul : 1) * (bf && bf.speedMult ? bf.speedMult : 1) * facSpd;
     this.x[i] += (dx + sep.x * 0.6) * spd * dt;
     this.y[i] += (dy + sep.y * 0.6) * spd * dt;
   }
@@ -313,13 +361,15 @@ export class UnitSystem {
       this.ramp[i] = Math.min(1, this.ramp[i] + (def.rampRate || 0.5) * dt);
     }
     if (this.cd[i] > 0) return;
-    this.cd[i] = def.atkInterval;
+    const bf = this._buff(this.team[i]);
+    this.cd[i] = def.atkInterval / (bf && bf.fireMult ? bf.fireMult : 1);
     this._fire(i, def, this.x[j], this.y[j], j, -1);
   }
 
   _attackBuilding(i, def, b, dt) {
     if (this.cd[i] > 0) return;
-    this.cd[i] = def.atkInterval;
+    const bf = this._buff(this.team[i]);
+    this.cd[i] = def.atkInterval / (bf && bf.fireMult ? bf.fireMult : 1);
     this._fire(i, def, b.x + b.w / 2, b.y + b.h / 2, -1, b.id);
   }
 
@@ -329,6 +379,9 @@ export class UnitSystem {
     const mod = this.team[i] === TEAM.PLAYER ? this.state.unitMods[def.key] : null;
     if (this.team[i] === TEAM.PLAYER) dmg *= this.state.playerDamageMult || 1;
     if (mod) dmg *= mod.dmgMul;
+    const fbf = this._buff(this.team[i]);
+    if (fbf && fbf.dmgMult) dmg *= fbf.dmgMult;
+    if (this.dmgAura[i] > 1) dmg *= this.dmgAura[i]; // accelerant support boost
     const p = this._projPool.pop() || {};
     p.active = 1; p.x = this.x[i]; p.y = this.y[i];
     p.tx = tx; p.ty = ty; p.tgt = tgtUnit; p.tgtB = tgtB;
@@ -336,7 +389,7 @@ export class UnitSystem {
     p.muni = this.loadout[i]; p.splash = (def.splashRadius || 0) + (mod ? mod.splashAdd : 0);
     p.melee = def.rangeTiles <= 1.1;
     p.speed = p.melee ? 40 : (def.damage === 'ramp' ? 60 : 26);
-    p.role = def.role; p.life = 2.5; p.t = 0;
+    p.role = def.role; p.life = 2.5; p.t = 0; p._sfx = 0;
     p.color = this.team[i] === TEAM.ENEMY ? THEME.enemy : THEME.friendly;
     this.projectiles.push(p);
   }
@@ -391,10 +444,14 @@ export class UnitSystem {
     else if (p.muni === MUNI.flak && !jd.flying) dmg *= 0.5;
     if (p.muni === MUNI.incendiary && (jd.role === 'chaff' || jd.role === 'line')) dmg *= 1.4;
     if (p.muni === MUNI.kinetic && (jd.role === 'tank' || jd.role === 'giant')) dmg *= 1.4;
+    // Cinderguard doctrine: hotter incendiary / burn damage
+    if (p.team === TEAM.PLAYER && (p.muni === MUNI.incendiary || p.dtype === 'dot') && this.state.factionBonus.incendiaryBonus) dmg *= this.state.factionBonus.incendiaryBonus;
     // damage-profile role nudges on top of the emergent mechanics
     if (p.dtype === 'splash' && jd.role === 'chaff') dmg *= 1.15;
     if (p.dtype === 'splash' && jd.role === 'giant') dmg *= 0.7;
     if (p.dtype === 'single' && (jd.role === 'giant' || jd.role === 'tank')) dmg *= 1.12;
+    // burn/DoT is the fire counter to massed light targets (fire spreads through swarms)
+    if (p.dtype === 'dot' && (jd.role === 'chaff' || jd.role === 'line')) dmg *= 1.15;
 
     // shield absorbs one hit fully
     if (this.sh[j] > 0) {
@@ -405,10 +462,14 @@ export class UnitSystem {
     // armor flat reduction (player units gain researched armor bonus)
     let armor = jd.armor || 0;
     if (this.team[j] === TEAM.PLAYER) armor += this.state.playerArmorBonus || 0;
+    const dbf = this._buff(this.team[j]);
+    if (dbf && dbf.armorAdd) armor += dbf.armorAdd;
     let final = dmg - armor;
     if (final < 1) final = 1;
-    // incendiary applies a burn dot
-    if (p.muni === MUNI.incendiary) { this.burn[j] += final * 0.5; this.burnType[j] = 1; }
+    // incendiary ammo AND intrinsically-incendiary units (damage:'dot') light a burn.
+    // `final` already carries the Cinderguard incendiaryBonus (applied above), so the burn
+    // pool inherits that scaling — hotter factions burn longer.
+    if (p.muni === MUNI.incendiary || p.dtype === 'dot') { this.burn[j] += final * 0.5; this.burnType[j] = 1; }
     this._damageRaw(j, final);
     this.shTimer[j] = 0;
   }
@@ -470,7 +531,7 @@ export class UnitSystem {
       p.tgt = best; p.tgtB = -1; p.team = TEAM.PLAYER;
       p.dmg = def.dps * def.atkInterval * (s.playerDamageMult || 1);
       p.dtype = 'single'; p.muni = muni; p.splash = def.splashRadius || 0; p.melee = false;
-      p.speed = 32; p.role = 'turret'; p.life = 2; p.t = 0; p.color = THEME.friendly;
+      p.speed = 32; p.role = 'turret'; p.life = 2; p.t = 0; p._sfx = 0; p.color = THEME.friendly;
       this.projectiles.push(p);
     }
   }
