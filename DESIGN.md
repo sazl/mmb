@@ -2,7 +2,7 @@
 
 > A browser strategy game that fuses **Factorio** (factory automation, conveyor logistics,
 > production chains, power, tech) with **Mechabellum** (tactical auto-battler, unit counters,
-> positioning, upgrades). Built with plain ES modules + HTML5 Canvas, no build step.
+> positioning, upgrades). Built with plain ES modules + fully 3D WebGL (vendored Three.js), no build step.
 
 ---
 
@@ -106,35 +106,71 @@ but fold to rapid low-per-hit fire; ramping damage kills giants; chaff eats aggr
   Marksman *EMP Shot*/*Range*, Melting-Point *Range*/*Lifesteal*. Researched/unlocked.
 - **Army-wide research:** income, cost reducers, unit-cap, belt tiers, new units.
 
-**Factions:** player picks one at start; each reshapes *style*, not just numbers.
+**Factions (5):** player picks one at start; each reshapes *style*, not just numbers.
 - **Ironclad Union** (starter): cheap robust armor, straightforward production, kinetic-focused.
 - **Arc Dynamics:** energy/air, shields, ramping beams, Aether-hungry, high-tech.
 - **Hive Foundry:** mass swarms + War-Factory drip units, biomechanical, incendiary-focused.
-Enemy: **The Rift** — corrupted machines, escalating via Threat.
+- **Cinder Legion:** heat/incendiary specialists — tougher buildings, +incendiary damage, and a
+  reduced Heat penalty so they can run their factory hotter.
+- **Nomad Coalition:** salvage/mobility — faster units, stronger shield regen, and bonus salvage
+  income, trading staying power for tempo.
+Enemy: **The Rift** — corrupted machines, escalating via Threat. Full world/faction fiction lives
+in **[LORE.md](LORE.md)** and the in-game Codex.
+
+**Commander Doctrines (opening choice, tech/doctrines.js).** At the start you also pick one of five
+doctrines that apply *army-wide* multipliers via `recomputeEffects` (idempotent — recomputed from a
+clean base each time): **Logistician** (economy/logistics), **Warmonger** (damage), **Industrialist**
+(production/power), **Vanguard** (durability), **Technocrat** (research). Doctrine + faction stack to
+define your build's identity.
+
+**Stratagems (active abilities, military/stratagems.js).** Cooldown-gated buttons on the HUD.
+*Global* stratagems write timed buffs to `state.buffs.{player,enemy}`, read by `combat.js` each
+tick; the one *targeted* stratagem fires at a clicked ground point:
+- **Overdrive** (global, 55s): your units move & fire ×1.5 and hit +15% for 9s.
+- **Aegis** (global, 60s): grant every unit a 70-pt shield and +3 armor for 11s.
+- **Barrage** (targeted, 34s): heavy artillery on a clicked area (700 splash) — arm, then aim with a click.
+- **EMP Pulse** (global, 48s): enemy units slowed to 35% speed & fire rate for 6s.
+- **Rally** (global, 50s): units surge (×1.8 speed, +10% dmg) and heal 20% for 7s.
+
+Cooldowns tick in the main loop; targeting resolves through the renderer's ground-plane raycast.
 
 ## 7. Technical Architecture
 
-Plain ES modules, HTML5 Canvas, **no build step**. Served statically (dev: `node serve.js`;
-prod: GitHub Pages — use **relative** paths). Fixed-timestep deterministic sim (20 Hz) decoupled
-from rAF rendering with interpolation. Seeded RNG. Data-oriented hot paths (SoA typed arrays for
-units/projectiles/belt items), plain objects for the few heterogeneous things (building types).
-Procedural art **baked to a bitmap sprite cache**. Save = plain-data JSON + version + migrations.
+Plain ES modules, **fully 3D WebGL via a vendored Three.js r169**, **no build step** (an import
+map in `index.html` resolves `three` / `three/addons/` to `vendor/`). Served statically (dev:
+`node serve.js`; prod: GitHub Pages — use **relative** paths). Fixed-timestep deterministic sim
+(20 Hz) decoupled from rAF rendering with interpolation. Seeded RNG. Data-oriented hot paths (SoA
+typed arrays for units/projectiles/belt items), plain objects for the few heterogeneous things
+(building types). Save = plain-data JSON + version + migrations.
+
+**Rendering (src/render3d).** A single Three.js scene under a **free isometric camera**
+(MapControls: right-drag orbit, middle-drag/WASD pan, wheel zoom; left-click is reserved for the
+game via ground-plane raycasting). The sim's tile (x,y) maps to world (x, height, y) — ground is
+the XZ plane, up is +Y. Every unit/building/prop is generated procedurally from a **low-poly
+"parts" contract** (`models.js`): a builder returns a flat list of positioned primitives, each
+merged (BufferGeometryUtils) into one geometry per type and drawn as an **InstancedMesh** batch
+(units, belts, belt items, projectiles) so hundreds of entities cost a handful of draw calls.
+Terrain is one flat-shaded per-tile mesh with value-noise relief; a `vfx3d.js` system layers
+additive particles, tracers, shockwave rings, scorch decals and screen shake over the sim events.
 
 ### Module map (ownership)
 ```
 src/
   core/     config.js  rng.js  events.js  state.js  save.js        [SPINE — orchestrator]
-  engine/   loop.js  camera.js  input.js  pool.js                  [SPINE]
-  render/   spriteCache.js  renderer.js  effects.js  audio.js      [SPINE + art agent]
+  engine/   loop.js  input.js  pool.js                             [SPINE]
+  render3d/ renderer3d.js  models.js  unitModels.js                [3D render agents]
+            buildingModels.js  terrain3d.js  env3d.js  vfx3d.js
+  render/   audio.js                                               [audio — WebAudio SFX + music]
   world/    grid.js  mapgen.js                                     [SPINE]
   factory/  buildings.js  recipes.js  items.js                     [CONTENT agent B]
             belts.js  production.js  power.js                      [SPINE — factory sim]
-  military/ units.js  factions.js                                  [CONTENT agent A]
+  military/ units.js  factions.js  roster.js  stratagems.js        [CONTENT agent A]
             combat.js  spatialGrid.js  waves.js  deploy.js         [SPINE — combat sim]
-  tech/     techtree.js  research.js                               [CONTENT B + SPINE]
-  ui/       hud.js  buildbar.js  panels.js  tooltip.js  cards.js   [UI agent]
+  tech/     techtree.js  research.js  doctrines.js                 [CONTENT B + SPINE]
+  ui/       hud.js  codex.js                                       [UI agent]
   main.js   wiring, scene, autosave                                [SPINE]
 ```
+vendor/     three.module.js + addons (MapControls, BufferGeometryUtils)  [committed, no npm]
 
 ## 8. Data Schemas (the contracts build agents implement)
 
@@ -162,15 +198,25 @@ src/
 Special building behaviors keyed by `key` (miner, belt, inserter, boiler, turbine, lab,
 deploy_gate, turret, unit_assembler) are handled by the factory/combat sims.
 
-### UnitDef (military/units.js)
+### UnitDef (military/units.js, roster.js)
 ```js
-{ key:'crawler', name:'Crawler', faction:'ironclad'|'arc'|'hive'|'rift', role:'chaff',
+{ key:'crawler', name:'Crawler', faction:'ironclad'|'arc'|'hive'|'cinder'|'nomad'|'rift', role:'chaff',
   cost:60, pod:'pod_crawler',            // the item that produces it (recipe output)
   hp:70, armor:0, shield:0, speed:2.4,   // speed in tiles/sec
   targets:'ground', damage:'single', range:'melee', rangeTiles:0.8,
   dps:22, atkInterval:0.6, splashRadius:0, packSize:4,   // packSize>1 => deploys as a group
-  upgrades:['acid','loose_formation','mass_produce'],
-  draw(ctx, s, team, t){...} }           // t = anim time
+  upgrades:['acid','loose_formation','mass_produce'] }
+// Visuals: a 3D model builder registered in render3d/unitModels.js (see ModelBuilder below).
+// A legacy 2D draw(ctx,s,team,t) may remain for small HUD/build-bar icons only.
+```
+
+### ModelBuilder (render3d/models.js contract — units + buildings)
+```js
+// (M) => Part[]                         for units      registerUnitModel('crawler', fn)
+// (M, def) => Part[]                    for buildings   registerBuildingModel('smelter', fn)
+// Part = { geo: THREE.BufferGeometry, color: hex|'team'|'team2'|'glow', glow?: boolean }
+// M is a primitive toolkit (box/cyl/tube/sphere/hemi/cone/torus + palette M.C); never import THREE.
+// Parts merge into ONE geometry per type; 'glow' parts bake into a separate emissive layer.
 ```
 
 ### TechDef (tech/techtree.js)
@@ -188,7 +234,7 @@ deploy_gate, turret, unit_assembler) are handled by the factory/combat sims.
 
 ## 9. Central GameState (core/state.js) — the single source of truth
 
-Systems read/mutate one `GameState`. Rebuildable caches (sprite cache, spatial grid, compiled
+Systems read/mutate one `GameState`. Rebuildable caches (3D scene meshes, spatial grid, compiled
 belt segments, active lists) are NOT serialized. See `core/state.js` for the authoritative shape
 and helpers (`addBuilding`, `removeBuilding`, `addStock`, `spend`, `canAfford`).
 
