@@ -105,6 +105,26 @@ for (let i = 0; i < 4; i++) place('turret', world.frontierX - 2, core.y - 14 + i
 
 state.beltNet.markDirty();
 
+// DEPTH: verify doctrines change multipliers and stratagem buffs apply + are read by combat.
+if (process.env.DEPTH) {
+  const { getDoctrine } = await import('../src/tech/doctrines.js');
+  const { activateStratagem } = await import('../src/military/stratagems.js');
+  state.doctrine = getDoctrine('warmonger');
+  recomputeEffects(state);
+  console.log(`doctrine warmonger -> playerDamageMult=${state.playerDamageMult} researchMult=${state.researchMult}`);
+  // spawn a couple player units, fire overdrive, confirm the buff is live and read
+  state.units.spawn('crawler', 0, world.frontierX + 2, state.core.y);
+  activateStratagem(state, 'overdrive');
+  const pb = state.buffs.player;
+  console.log(`overdrive -> player buff until=${pb.until.toFixed(1)} speed×${pb.speedMult} fire×${pb.fireMult} dmg×${pb.dmgMult}`);
+  activateStratagem(state, 'emp');
+  console.log(`emp -> enemy buff speed×${state.buffs.enemy.speedMult} until=${state.buffs.enemy.until.toFixed(1)}`);
+  console.log(`cooldowns: overdrive=${state.stratCd.overdrive} emp=${state.stratCd.emp}`);
+  const ok = state.playerDamageMult > 1.2 && pb.until > 0 && state.buffs.enemy.speedMult < 1;
+  console.log(ok ? '✅ DEPTH OK' : '❌ DEPTH FAILED');
+  process.exit(ok ? 0 : 1);
+}
+
 // COMPOSE: just print the wave director's output for waves 1..MAX at escalating threat, then
 // exit — a fast check that late-game compositions (Colossus/Titan, big budgets) are sane.
 if (process.env.COMPOSE) {

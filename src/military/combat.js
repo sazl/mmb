@@ -220,6 +220,12 @@ export class UnitSystem {
     }
   }
 
+  // Active stratagem buff for a team (or null). Combat reads this each tick.
+  _buff(team) {
+    const b = team === TEAM.PLAYER ? this.state.buffs.player : this.state.buffs.enemy;
+    return (b && b.until > this.state.time) ? b : null;
+  }
+
   _resetRamp(i) { this.ramp[i] = 0; this.rampTgt[i] = -1; }
 
   _dist(i, j) {
@@ -256,7 +262,8 @@ export class UnitSystem {
     // light separation from same-team neighbours to reduce stacking
     const sep = this._separation(i);
     const mod = this.team[i] === TEAM.PLAYER ? this.state.unitMods[def.key] : null;
-    const spd = def.speed * (mod ? mod.speedMul : 1);
+    const bf = this._buff(this.team[i]);
+    const spd = def.speed * (mod ? mod.speedMul : 1) * (bf && bf.speedMult ? bf.speedMult : 1);
     this.x[i] += (dx + sep.x * 0.6) * spd * dt;
     this.y[i] += (dy + sep.y * 0.6) * spd * dt;
   }
@@ -313,13 +320,15 @@ export class UnitSystem {
       this.ramp[i] = Math.min(1, this.ramp[i] + (def.rampRate || 0.5) * dt);
     }
     if (this.cd[i] > 0) return;
-    this.cd[i] = def.atkInterval;
+    const bf = this._buff(this.team[i]);
+    this.cd[i] = def.atkInterval / (bf && bf.fireMult ? bf.fireMult : 1);
     this._fire(i, def, this.x[j], this.y[j], j, -1);
   }
 
   _attackBuilding(i, def, b, dt) {
     if (this.cd[i] > 0) return;
-    this.cd[i] = def.atkInterval;
+    const bf = this._buff(this.team[i]);
+    this.cd[i] = def.atkInterval / (bf && bf.fireMult ? bf.fireMult : 1);
     this._fire(i, def, b.x + b.w / 2, b.y + b.h / 2, -1, b.id);
   }
 
@@ -329,6 +338,8 @@ export class UnitSystem {
     const mod = this.team[i] === TEAM.PLAYER ? this.state.unitMods[def.key] : null;
     if (this.team[i] === TEAM.PLAYER) dmg *= this.state.playerDamageMult || 1;
     if (mod) dmg *= mod.dmgMul;
+    const fbf = this._buff(this.team[i]);
+    if (fbf && fbf.dmgMult) dmg *= fbf.dmgMult;
     const p = this._projPool.pop() || {};
     p.active = 1; p.x = this.x[i]; p.y = this.y[i];
     p.tx = tx; p.ty = ty; p.tgt = tgtUnit; p.tgtB = tgtB;
@@ -405,6 +416,8 @@ export class UnitSystem {
     // armor flat reduction (player units gain researched armor bonus)
     let armor = jd.armor || 0;
     if (this.team[j] === TEAM.PLAYER) armor += this.state.playerArmorBonus || 0;
+    const dbf = this._buff(this.team[j]);
+    if (dbf && dbf.armorAdd) armor += dbf.armorAdd;
     let final = dmg - armor;
     if (final < 1) final = 1;
     // incendiary applies a burn dot

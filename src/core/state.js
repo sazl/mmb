@@ -19,6 +19,10 @@ export class GameState {
     this.world = world;
     this.faction = faction;
     this.factionBonus = (getFaction(faction) || {}).bonus || {};
+    this.doctrine = null;      // chosen Commander Doctrine (see tech/doctrines.js)
+    this.researchMult = 1;     // set by recomputeEffects from doctrine 'research' effects
+    this.buffs = { player: { until: 0 }, enemy: { until: 0 } }; // timed stratagem buffs
+    this.stratCd = Object.create(null); // stratagem cooldowns
 
     this.tick = 0;
     this.time = 0; // seconds of sim time

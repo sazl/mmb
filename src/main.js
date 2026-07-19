@@ -8,6 +8,7 @@ import { EV } from './core/events.js';
 import { GameLoop } from './engine/loop.js';
 import { Input } from './engine/input.js';
 import { Renderer3D } from './render3d/renderer3d.js';
+import { VFX3D } from './render3d/vfx3d.js';
 import { generateMap } from './world/mapgen.js';
 import { getBuilding, buildableList } from './factory/buildings.js';
 import { BeltNetwork } from './factory/belts.js';
@@ -18,7 +19,9 @@ import { UnitSystem } from './military/combat.js';
 import { DeployManager } from './military/deploy.js';
 import { WaveManager } from './military/waves.js';
 import { ResearchSystem } from './tech/research.js';
-import { getFaction } from './military/factions.js';
+import { getFaction, FACTIONS } from './military/factions.js';
+import { getDoctrine, doctrineList } from './tech/doctrines.js';
+import { getStratagem, activateStratagem, tickStratagems } from './military/stratagems.js';
 import { HUD } from './ui/hud.js';
 import { EffectsSystem } from './render/effects.js';
 import { AudioSystem } from './render/audio.js';
@@ -47,7 +50,7 @@ class Game {
     const overlay = document.getElementById('overlay');
     const body = document.getElementById('overlay-body');
     overlay.classList.remove('hidden');
-    const factions = ['ironclad', 'arc', 'hive'].map(getFaction);
+    const factions = Object.values(FACTIONS);
     body.innerHTML = `
       <div class="menu-cols">
         <div class="menu-col">
@@ -74,11 +77,28 @@ class Game {
           <div id="faction-list"></div>
         </div>
       </div>
+      <div class="doctrine-picker">
+        <h3 style="color:var(--accent);font-size:13px;text-transform:uppercase;letter-spacing:1px;margin:14px 0 8px">Choose Your Doctrine</h3>
+        <div id="doctrine-list" class="doctrine-list"></div>
+      </div>
       <div class="cam-hint">Right-drag orbit · Middle-drag / WASD pan · Wheel zoom · Left-click build/select</div>
       <div id="menu-actions" style="margin-top:8px;"></div>
     `;
     const list = body.querySelector('#faction-list');
     let chosen = 'ironclad';
+    let chosenDoc = 'logistician';
+    const docList = body.querySelector('#doctrine-list');
+    const renderDoctrines = () => {
+      docList.innerHTML = '';
+      for (const d of doctrineList()) {
+        const el = document.createElement('div');
+        el.className = 'doctrine-chip' + (chosenDoc === d.id ? ' sel' : '');
+        el.innerHTML = `<div class="dc-name">${d.icon || '◆'} ${d.name}</div><div class="dc-desc">${d.desc}</div>`;
+        el.onclick = () => { chosenDoc = d.id; renderDoctrines(); };
+        docList.appendChild(el);
+      }
+    };
+    setTimeout(renderDoctrines, 0);
     const renderFactions = () => {
       list.innerHTML = '';
       for (const f of factions) {
@@ -94,7 +114,7 @@ class Game {
     const startBtn = document.createElement('button');
     startBtn.className = 'menu-btn';
     startBtn.textContent = 'DEPLOY';
-    startBtn.onclick = () => this.newGame(chosen);
+    startBtn.onclick = () => this.newGame(chosen, null, chosenDoc);
     actions.appendChild(startBtn);
     if (hasSave()) {
       const cont = document.createElement('button');
@@ -108,7 +128,7 @@ class Game {
   _hideMenu() { document.getElementById('overlay').classList.add('hidden'); }
 
   // ---------------- New / continue game ----------------
-  newGame(faction, savedState = null) {
+  newGame(faction, savedState = null, doctrineId = null) {
     resetIds();
     let state;
     if (savedState) {
@@ -119,11 +139,13 @@ class Game {
       state = new GameState({ world, seed, faction });
       const fac = getFaction(faction);
       state.credits = fac.startCredits || START.CREDITS;
+      if (doctrineId) state.doctrine = getDoctrine(doctrineId) || null;
     }
     this.state = state;
     this._attachSystems(state);
     if (!savedState) this._placeStartKit(state);
     this.renderer.setState(state);
+    try { this.renderer.fx = new VFX3D(this.renderer.scene, state, this.renderer.camera); } catch (e) { console.error('[vfx3d]', e); }
     this.hud = new HUD(state, this);
     this._bindEvents(state);
     this._hideMenu();
@@ -207,6 +229,19 @@ class Game {
     return { x: t.x, y: t.y };
   }
 
+  // Activate a stratagem: global fires now; targeted arms the next battlefield click.
+  useStratagem(id) {
+    const sg = getStratagem(id);
+    if (!sg || (this.state.stratCd[id] || 0) > 0) return;
+    if (sg.type === 'targeted') {
+      this._armedStrat = id;
+      this.notify(`${sg.name} — click a target area`, 'warn');
+    } else if (activateStratagem(this.state, id)) {
+      this.notify(`${sg.name} engaged`, 'good');
+    }
+    if (this.hud && this.hud.refreshStratagems) this.hud.refreshStratagems();
+  }
+
   _updateGhost() {
     if (!this.tool.key || !this.hover) { this.renderer.setGhost(null); return; }
     const def = getBuilding(this.tool.key);
@@ -248,6 +283,14 @@ class Game {
     };
     inp.onClick = (x, y, btn) => {
       if (!this.started || btn !== 0) return;
+      // consume a click as a targeted-stratagem strike
+      if (this._armedStrat) {
+        const tt = this.renderer.screenToTile(x, y);
+        if (tt) activateStratagem(this.state, this._armedStrat, tt.fx, tt.fz);
+        this._armedStrat = null;
+        if (this.hud) this.hud.refreshStratagems && this.hud.refreshStratagems();
+        return;
+      }
       const t = this._tileAt(x, y);
       if (!t) return;
       if (this.tool.key) {
@@ -291,7 +334,7 @@ class Game {
     inp.onKey = (key, down) => {
       if (!down || !this.started) return;
       if (key === 'r') { this.tool.dir = DIR.CW[this.tool.dir]; this._updateGhost(); }
-      else if (key === 'escape') { this.selectBuild(null); this.renderer.setSelected(null); }
+      else if (key === 'escape') { this.selectBuild(null); this.renderer.setSelected(null); this._armedStrat = null; }
       else if (key === ' ') { this.loop.togglePause(); this.hud && this.hud.refreshTopbar(); }
       else if (key === 'g') this.renderer.showRanges = !this.renderer.showRanges;
       else {
@@ -317,6 +360,7 @@ class Game {
     if (inp.isDown('s') || inp.isDown('arrowdown')) pz -= 1;
     this.renderer.setPan(px, pz);
 
+    tickStratagems(s, dt);
     this.power.update(dt);
     this.production.update(dt);
     s.beltNet.update(dt);
