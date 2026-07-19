@@ -45,7 +45,7 @@ registerUnitModel('arclight', (M) => [
 
 registerUnitModel('mustang', (M) => [
   { geo: M.box(0.7, 0.24, 0.44).translate(0, 0.26, 0), color: M.C.hull },
-  { geo: M.wedge(0.3, 0.22, 0.42).rotateY(-Math.PI / 2).translate(0.35, 0.26, 0.21), color: M.C.hullDark },
+  { geo: M.box(0.5, 0.2, 0.24).rotateX(-0.5).translate(0, 0.3, 0.26), color: M.C.hullDark }, // sloped nose plate
   { geo: M.tube(0.05, 0.5, 6).rotateX(Math.PI / 2).translate(0.14, 0.3, 0.34), color: M.C.metal },
   { geo: M.tube(0.05, 0.5, 6).rotateX(Math.PI / 2).translate(-0.14, 0.3, 0.34), color: M.C.metal },
   { geo: M.box(0.5, 0.06, 0.5).translate(0, 0.06, 0), color: 'team', glow: true },
@@ -125,7 +125,7 @@ registerUnitModel('hedgehog', (M) => [
 ]);
 registerUnitModel('demolisher', (M) => [
   { geo: M.box(0.62, 0.32, 0.56).translate(0, 0.24, 0), color: M.C.hull },
-  { geo: M.wedge(0.28, 0.3, 0.56).rotateY(Math.PI / 2).translate(0, 0.24, 0.3), color: M.C.hullDark },
+  { geo: M.box(0.56, 0.22, 0.24).rotateX(-0.5).translate(0, 0.26, 0.28), color: M.C.hullDark }, // sloped glacis
   { geo: M.cyl(0.15, 0.2, 0.32, 8).rotateX(Math.PI / 2 - 0.25).translate(0, 0.5, 0.24), color: M.C.metal },
   { geo: M.sphere(0.11, 8).translate(0, 0.56, 0.44), color: 'team', glow: true },
   ...[-0.34, 0.34].map((x) => ({ geo: M.box(0.16, 0.16, 0.6).translate(x, 0.1, 0), color: M.C.tread })),
@@ -223,7 +223,7 @@ registerUnitModel('swarmling', (M) => [
 registerUnitModel('reaver', (M) => [
   { geo: M.box(0.3, 0.24, 0.5).translate(0, 0.24, 0), color: M.C.hullDark },
   { geo: M.cone(0.13, 0.26, 6).rotateX(-Math.PI / 2).translate(0, 0.26, 0.36), color: M.C.hull },
-  ...[-1, 1].map((i) => ({ geo: M.wedge(0.3, 0.1, 0.06).rotateZ(i < 0 ? 0.3 : Math.PI - 0.3).translate(i * 0.16, 0.3, 0.34), color: M.C.metalLt })), // scythes
+  ...[-1, 1].map((i) => ({ geo: M.cone(0.05, 0.32, 4).rotateX(-Math.PI / 2).rotateY(i * 0.2).translate(i * 0.16, 0.3, 0.4), color: M.C.metalLt })), // scythes
   { geo: M.sphere(0.06, 7).translate(0, 0.32, 0.3), color: 'team', glow: true },
   limb(M, -0.18, 0.1, 0.26, M.C.hullDark), limb(M, 0.18, 0.1, 0.26, M.C.hullDark),
   limb(M, -0.18, -0.06, 0.26, M.C.hullDark), limb(M, 0.18, -0.06, 0.26, M.C.hullDark),
@@ -276,4 +276,211 @@ registerUnitModel('spore', (M) => [
   ...[0, 1, 2].map((i) => { const a = i * 2.1; return { geo: M.sphere(0.04, 6).translate(Math.cos(a) * 0.28, 0.42, Math.sin(a) * 0.16), color: LAVA, glow: true }; }),
   limb(M, -0.16, 0.02, 0.28, M.C.hullDark), limb(M, 0.16, 0.02, 0.28, M.C.hullDark),
   limb(M, 0, -0.16, 0.28, M.C.hullDark),
+]);
+
+// ================= RIFT (extras) — corrupted crystalline/organic, jagged dark bodies, red cores ===
+registerUnitModel('rift_lancer', (M) => [
+  { geo: M.box(0.4, 0.4, 0.5).translate(0, 0.3, 0), color: RIFT_HULL },
+  { geo: M.box(0.3, 0.2, 0.3).translate(0, 0.56, -0.02), color: 'team2' },
+  { geo: M.tube(0.04, 0.7, 6).rotateX(Math.PI / 2).translate(0.14, 0.4, 0.36), color: 'team2' }, // lance
+  { geo: M.cone(0.06, 0.18, 5).rotateX(-Math.PI / 2).translate(0.14, 0.4, 0.74), color: 'team', glow: true },
+  { geo: M.sphere(0.08, 7).translate(0, 0.52, 0.18), color: 'team', glow: true },
+  leg(M, -0.24, 0.14, 0.34), leg(M, 0.24, 0.14, 0.34), leg(M, -0.24, -0.16, 0.34), leg(M, 0.24, -0.16, 0.34),
+]);
+registerUnitModel('rift_spewer', (M) => [
+  { geo: M.sphere(0.3, 10).scale(1.2, 0.9, 1.1).translate(0, 0.3, 0), color: RIFT_HULL },
+  { geo: M.hemi(0.22, 10).translate(0, 0.4, 0), color: 'team2' },
+  { geo: M.cyl(0.1, 0.14, 0.3, 8).rotateX(-0.5).translate(0, 0.5, 0.12), color: 'team2' },
+  { geo: M.sphere(0.1, 8).translate(0, 0.6, 0.28), color: 'team', glow: true },
+  ...[-1, 1].map((i) => ({ geo: M.sphere(0.12, 8).translate(i * 0.3, 0.26, -0.04), color: 'team2' })),
+  { geo: M.box(0.5, 0.12, 0.5).translate(0, 0.06, 0), color: M.C.tread },
+]);
+registerUnitModel('rift_shade', (M) => [
+  { geo: M.cone(0.2, 0.6, 6).rotateX(-Math.PI / 2).translate(0, 0.24, 0.06), color: RIFT_HULL }, // arrow body
+  ...[-1, 1].map((i) => ({ geo: M.cone(0.05, 0.34, 4).rotateX(-Math.PI / 2).rotateY(i * 0.25).translate(i * 0.14, 0.26, 0.24), color: 'team2' })), // blades
+  { geo: M.sphere(0.09, 8).translate(0, 0.28, 0.12), color: 'team', glow: true },
+  ...[-1, 1].map((i) => ({ geo: M.cone(0.05, 0.22, 5).translate(i * 0.1, 0.4, -0.14), color: 'team2' })),
+  leg(M, -0.2, -0.02, 0.26), leg(M, 0.2, -0.02, 0.26),
+]);
+registerUnitModel('rift_wisp', (M) => [
+  { geo: M.cone(0.11, 0.32, 5).translate(0, 0.32, 0), color: RIFT_HULL },
+  { geo: M.cone(0.1, 0.28, 4).rotateX(Math.PI).translate(0, 0.28, 0), color: 'team2' },
+  { geo: M.sphere(0.07, 7).translate(0, 0.32, 0.06), color: 'team', glow: true },
+  ...[-1, 1].map((i) => ({ geo: M.cone(0.04, 0.16, 4).rotateZ(i * 0.6).translate(i * 0.14, 0.34, -0.02), color: 'team2' })),
+]);
+registerUnitModel('rift_wretch', (M) => [
+  { geo: M.box(0.44, 0.34, 0.5).translate(0, 0.26, 0), color: RIFT_HULL },
+  ...[-1, 1].map((i) => ({ geo: M.box(0.08, 0.3, 0.46).rotateZ(i * 0.4).translate(i * 0.24, 0.28, 0.06), color: 'team2' })), // sloped side armor
+  ...[-1, 1].map((i) => ({ geo: M.cone(0.05, 0.24, 5).translate(i * 0.12, 0.5, -0.06), color: 'team2' })),
+  { geo: M.box(0.24, 0.05, 0.06).translate(0, 0.32, 0.26), color: 'team', glow: true },  // eye slit
+  leg(M, -0.24, 0, 0.28), leg(M, 0.24, 0, 0.28),
+]);
+registerUnitModel('rift_hydra', (M) => [
+  { geo: M.box(0.42, 0.28, 0.44).translate(0, 0.24, 0), color: RIFT_HULL },
+  ...[-0.14, 0, 0.14].map((x) => ({ geo: M.cone(0.06, 0.34, 5).rotateX(-0.5).translate(x, 0.5, 0.06), color: 'team2' })), // heads
+  ...[-0.14, 0, 0.14].map((x) => ({ geo: M.sphere(0.05, 6).translate(x, 0.66, 0.18), color: 'team', glow: true })),
+  { geo: M.box(0.46, 0.12, 0.46).translate(0, 0.06, 0), color: M.C.tread },
+]);
+registerUnitModel('rift_warden', (M) => [
+  { geo: M.box(0.5, 0.44, 0.5).translate(0, 0.3, 0), color: RIFT_HULL },
+  { geo: M.box(0.34, 0.2, 0.34).translate(0, 0.6, -0.02), color: 'team2' },
+  { geo: M.torus(0.4, 0.04, 12).rotateX(Math.PI / 2).translate(0, 0.34, 0), color: 'team', glow: true }, // shield
+  ...[-1, 1].map((i) => ({ geo: M.cone(0.06, 0.26, 5).translate(i * 0.2, 0.62, 0), color: 'team2' })),
+  { geo: M.sphere(0.09, 8).translate(0, 0.36, 0.24), color: 'team', glow: true },
+  { geo: M.box(0.54, 0.14, 0.54).translate(0, 0.07, 0), color: M.C.tread },
+]);
+registerUnitModel('rift_seer', (M) => [
+  { geo: M.sphere(0.24, 10).scale(1, 1.1, 1).translate(0, 0.3, 0), color: RIFT_HULL },
+  { geo: M.torus(0.16, 0.04, 12).rotateX(Math.PI / 2).translate(0, 0.34, 0.16), color: 'team2' },
+  { geo: M.sphere(0.13, 9).translate(0, 0.34, 0.2), color: 'team', glow: true },          // big eye
+  { geo: M.box(0.05, 0.05, 0.7).translate(0.16, 0.4, 0.28), color: 'team2' },             // barrel
+  ...[-1, 1].map((i) => ({ geo: M.cone(0.05, 0.22, 5).translate(i * 0.12, 0.52, -0.1), color: 'team2' })),
+  { geo: M.box(0.42, 0.12, 0.42).translate(0, 0.06, 0), color: M.C.tread },
+]);
+registerUnitModel('rift_bloom', (M) => [
+  { geo: M.sphere(0.32, 10).scale(1.1, 0.9, 1.1).translate(0, 0.3, 0), color: RIFT_HULL },
+  ...[0, 1, 2, 3, 4].map((i) => { const a = i * 1.2566; return { geo: M.cone(0.08, 0.34, 5).rotateZ(0.5).rotateY(a).translate(Math.cos(a) * 0.24, 0.46, Math.sin(a) * 0.24), color: 'team2' }; }), // bloom
+  { geo: M.sphere(0.14, 9).translate(0, 0.44, 0), color: 'team', glow: true },
+  { geo: M.box(0.5, 0.12, 0.5).translate(0, 0.06, 0), color: M.C.tread },
+]);
+registerUnitModel('rift_titan', (M) => [
+  { geo: M.box(0.9, 0.9, 0.88).translate(0, 0.6, 0), color: RIFT_HULL },
+  { geo: M.box(0.6, 0.4, 0.5).translate(0, 1.08, 0.02), color: 'team2' },
+  ...[-0.28, -0.14, 0, 0.14, 0.28].map((x, i) => ({ geo: M.cone(0.07, 0.3 + (i % 2) * 0.12, 5).translate(x, 1.34, -0.04), color: 'team2' })), // crown
+  { geo: M.sphere(0.24, 10).translate(0, 0.88, 0.4), color: 'team', glow: true },         // beam core
+  { geo: M.tube(0.1, 0.4, 8).rotateX(Math.PI / 2).translate(0, 0.88, 0.64), color: 'team2' },
+  ...[-1, 1].map((i) => ({ geo: M.cone(0.12, 0.44, 6).translate(i * 0.42, 1.0, 0), color: 'team2' })), // shoulder crystals
+  { geo: M.box(1.0, 0.2, 0.98).translate(0, 0.1, 0), color: M.C.tread },
+]);
+
+// ================= CINDER (NEW) — molten-industrial: thick armor, glowing lava seams, siege =======
+registerUnitModel('slagling', (M) => [
+  { geo: M.box(0.44, 0.24, 0.54).translate(0, 0.2, 0), color: CINDER_HULL },
+  { geo: M.box(0.3, 0.16, 0.24).translate(0, 0.34, -0.04), color: CINDER_PLATE },
+  { geo: M.box(0.34, 0.05, 0.4).translate(0, 0.35, 0.02), color: 'team', glow: true },    // lava seam
+  { geo: M.sphere(0.06, 7).translate(0, 0.24, 0.3), color: LAVA, glow: true },
+  leg(M, -0.22, 0.14, 0.24), leg(M, 0.22, 0.14, 0.24), leg(M, -0.22, -0.14, 0.24), leg(M, 0.22, -0.14, 0.24),
+]);
+registerUnitModel('magmaback', (M) => [
+  { geo: M.box(0.5, 0.34, 0.56).translate(0, 0.26, 0), color: CINDER_HULL },
+  { geo: M.box(0.38, 0.3, 0.3).translate(0, 0.5, -0.08), color: CINDER_PLATE },           // furnace back
+  { geo: M.box(0.3, 0.05, 0.24).translate(0, 0.66, -0.08), color: 'team', glow: true },
+  ...[-1, 1].map((i) => ({ geo: M.box(0.04, 0.2, 0.3).translate(i * 0.27, 0.26, 0), color: LAVA, glow: true })), // side vents
+  { geo: M.tube(0.055, 0.34, 6).rotateX(Math.PI / 2).translate(0.1, 0.34, 0.32), color: M.C.metal },
+  { geo: M.cone(0.09, 0.2, 6).rotateX(-Math.PI / 2).translate(0.1, 0.34, 0.54), color: LAVA, glow: true }, // flame
+  ...[-1, 1].map((i) => ({ geo: M.cyl(0.04, 0.05, 0.2, 6).translate(i * 0.12, 0.66, -0.12), color: CINDER_PLATE })), // stacks
+  { geo: M.box(0.56, 0.14, 0.6).translate(0, 0.07, 0), color: M.C.tread },
+]);
+registerUnitModel('pyroclast', (M) => [
+  { geo: M.box(0.56, 0.3, 0.56).translate(0, 0.24, 0), color: CINDER_HULL },
+  { geo: M.cyl(0.14, 0.18, 0.5, 8).rotateX(-0.55).translate(0, 0.54, -0.08), color: CINDER_PLATE }, // mortar
+  { geo: M.sphere(0.13, 8).translate(0, 0.74, 0.12), color: LAVA, glow: true },           // muzzle
+  ...[-1, 1].map((i) => ({ geo: M.box(0.05, 0.24, 0.42).translate(i * 0.29, 0.22, 0), color: 'team', glow: true })), // seams
+  { geo: M.cyl(0.09, 0.09, 0.24, 8).rotateZ(Math.PI / 2).translate(-0.22, 0.3, 0.16), color: M.C.rust }, // ammo drum
+  ...[-1, 1].map((i) => ({ geo: M.tube(0.03, 0.26, 5).rotateX(0.5).translate(i * 0.2, 0.12, -0.24), color: M.C.dark })), // braces
+  { geo: M.box(0.62, 0.14, 0.62).translate(0, 0.07, 0), color: M.C.tread },
+]);
+registerUnitModel('basalt', (M) => [
+  { geo: M.box(0.72, 0.38, 0.66).translate(0, 0.26, 0), color: CINDER_HULL },
+  { geo: M.box(0.66, 0.26, 0.28).rotateX(-0.5).translate(0, 0.3, 0.32), color: CINDER_PLATE }, // sloped glacis
+  { geo: M.box(0.42, 0.24, 0.4).translate(0, 0.55, -0.02), color: CINDER_PLATE },         // turret
+  { geo: M.tube(0.07, 0.5, 7).rotateX(Math.PI / 2).translate(0, 0.55, 0.4), color: M.C.metal },
+  ...[-1, 1].map((i) => ({ geo: M.box(0.04, 0.22, 0.5).translate(i * 0.38, 0.26, 0), color: 'team', glow: true })), // seams
+  { geo: M.sphere(0.07, 7).translate(0.16, 0.24, 0.3), color: LAVA, glow: true },
+  { geo: M.box(0.82, 0.16, 0.7).translate(0, 0.08, 0), color: M.C.tread },
+]);
+registerUnitModel('caldera', (M) => [
+  { geo: M.cyl(0.5, 0.72, 0.5, 8).translate(0, 0.25, 0), color: CINDER_HULL },            // volcano base
+  { geo: M.cyl(0.4, 0.5, 0.2, 8).translate(0, 0.6, 0), color: CINDER_PLATE },             // crater rim
+  { geo: M.cyl(0.34, 0.34, 0.08, 8).translate(0, 0.72, 0), color: 'team', glow: true },   // lava lake
+  { geo: M.sphere(0.16, 9).translate(0, 0.74, 0), color: LAVA, glow: true },
+  ...[0, 1, 2, 3].map((i) => { const a = i * 1.5708 + 0.4; return { geo: M.box(0.06, 0.4, 0.1).rotateZ(0.25).translate(Math.cos(a) * 0.5, 0.3, Math.sin(a) * 0.5), color: 'team', glow: true }; }), // seams
+  ...[-1, 1].map((i) => ({ geo: M.tube(0.06, 0.36, 6).rotateX(Math.PI / 2).translate(i * 0.24, 0.5, 0.4), color: M.C.metal })), // siege cannons
+  { geo: M.cyl(0.72, 0.72, 0.14, 8).translate(0, 0.07, 0), color: M.C.tread },
+]);
+registerUnitModel('pyrewing', (M) => [
+  { geo: M.box(0.3, 0.2, 0.5).translate(0, 0.3, 0), color: CINDER_HULL },
+  { geo: M.cone(0.1, 0.2, 5).rotateX(Math.PI / 2).translate(0, 0.3, 0.36), color: CINDER_PLATE }, // nose
+  ...[-1, 1].map((i) => ({ geo: M.box(0.34, 0.04, 0.28).translate(i * 0.32, 0.3, -0.02), color: CINDER_PLATE })), // wings
+  { geo: M.sphere(0.1, 8).translate(0, 0.2, 0), color: LAVA, glow: true },                // incendiary payload
+  { geo: M.box(0.24, 0.05, 0.06).translate(0, 0.4, 0.06), color: 'team', glow: true },
+  ...[-1, 1].map((i) => ({ geo: M.sphere(0.05, 6).translate(i * 0.1, 0.3, -0.26), color: 'team', glow: true })), // engines
+]);
+registerUnitModel('crucible', (M) => [
+  { geo: M.box(0.5, 0.34, 0.5).translate(0, 0.26, 0), color: CINDER_HULL },
+  { geo: M.cyl(0.2, 0.16, 0.24, 8).translate(0, 0.56, 0), color: CINDER_PLATE },          // cauldron
+  { geo: M.cyl(0.16, 0.16, 0.06, 8).translate(0, 0.67, 0), color: 'team', glow: true },   // molten top
+  ...[0, 1, 2].map((i) => ({ geo: M.sphere(0.04, 6).translate((i - 1) * 0.08, 0.8 + i * 0.04, 0), color: LAVA, glow: true })), // rising heat
+  ...[-1, 1].map((i) => ({ geo: M.cyl(0.03, 0.03, 0.24, 6).rotateZ(i * 0.4).translate(i * 0.26, 0.4, 0.06), color: M.C.rust })), // pipes
+  { geo: M.box(0.04, 0.18, 0.36).translate(0.26, 0.26, 0), color: 'team', glow: true },
+  { geo: M.box(0.56, 0.12, 0.56).translate(0, 0.06, 0), color: M.C.tread },
+]);
+
+// ================= NOMAD (NEW) — scrappy salvaged hover-craft, exposed struts, EMP dishes =========
+registerUnitModel('dustrunner', (M) => [
+  { geo: M.box(0.44, 0.18, 0.5).translate(0, 0.24, 0), color: NOMAD_HULL },
+  { geo: M.box(0.2, 0.14, 0.24).translate(0.12, 0.34, 0.02), color: M.C.rust },           // asym patch
+  { geo: M.box(0.16, 0.12, 0.18).translate(-0.06, 0.34, 0.06), color: M.C.metal },        // cockpit
+  { geo: M.tube(0.035, 0.3, 5).rotateX(Math.PI / 2).translate(0.15, 0.28, 0.28), color: M.C.dark },
+  { geo: M.box(0.4, 0.05, 0.44).translate(0, 0.1, 0), color: 'team', glow: true },        // hover pad
+  { geo: M.sphere(0.05, 6).translate(0, 0.24, -0.26), color: 'team', glow: true },
+  strut(M, -0.18, 0.16), strut(M, 0.18, -0.16),
+]);
+registerUnitModel('scrapjack', (M) => [
+  { geo: M.box(0.5, 0.22, 0.54).translate(0, 0.28, 0), color: NOMAD_HULL },
+  { geo: M.box(0.24, 0.16, 0.28).translate(0.06, 0.44, 0.02), color: M.C.metal },         // offset turret
+  { geo: M.box(0.18, 0.12, 0.14).translate(-0.16, 0.4, -0.08), color: M.C.rust },         // patch
+  ...[-1, 1].map((i) => ({ geo: M.tube(0.035, 0.34, 5).rotateX(Math.PI / 2).translate(0.06 + i * 0.08, 0.44, 0.3), color: M.C.dark })),
+  { geo: M.box(0.44, 0.05, 0.48).translate(0, 0.13, 0), color: 'team', glow: true },
+  { geo: M.tube(0.02, 0.24, 4).translate(-0.2, 0.5, -0.16), color: M.C.metal },           // antenna
+  { geo: M.sphere(0.04, 6).translate(-0.2, 0.63, -0.16), color: 'team', glow: true },
+  { geo: M.torus(0.34, 0.02, 12).rotateX(Math.PI / 2).translate(0, 0.3, 0), color: 'team', glow: true }, // shield
+]);
+registerUnitModel('railkite', (M) => [
+  { geo: M.box(0.44, 0.2, 0.5).translate(0, 0.26, 0), color: NOMAD_HULL },
+  { geo: M.box(0.05, 0.05, 0.85).translate(0, 0.38, 0.24), color: M.C.metal },            // rail
+  ...[-1, 1].map((i) => ({ geo: M.box(0.015, 0.02, 0.8).translate(i * 0.05, 0.38, 0.24), color: 'team', glow: true })),
+  ...[0, 1, 2].map((i) => ({ geo: M.torus(0.08, 0.02, 10).rotateX(Math.PI / 2).translate(0, 0.38, -0.02 + i * 0.14), color: 'team', glow: true })), // coils
+  { geo: M.sphere(0.05, 6).translate(0, 0.38, 0.68), color: 'team', glow: true },
+  { geo: M.box(0.16, 0.16, 0.16).translate(0, 0.34, -0.24), color: M.C.rust },            // counterweight
+  { geo: M.box(0.4, 0.05, 0.44).translate(0, 0.12, 0), color: 'team', glow: true },
+  strut(M, -0.18, 0.16), strut(M, 0.18, 0.16),
+]);
+registerUnitModel('junkwall', (M) => [
+  { geo: M.box(0.66, 0.34, 0.6).translate(0, 0.3, 0), color: NOMAD_HULL },
+  { geo: M.box(0.3, 0.2, 0.2).translate(-0.14, 0.52, -0.06), color: M.C.rust },           // patch a
+  { geo: M.box(0.24, 0.16, 0.24).translate(0.18, 0.5, 0.04), color: M.C.metal },          // patch b
+  { geo: M.box(0.6, 0.44, 0.1).translate(0, 0.42, 0.36), color: M.C.metalLt },            // shield wall
+  { geo: M.box(0.52, 0.36, 0.05).translate(0, 0.42, 0.42), color: 'team', glow: true },
+  { geo: M.tube(0.05, 0.3, 6).rotateX(Math.PI / 2).translate(0.18, 0.5, 0.24), color: M.C.dark },
+  { geo: M.box(0.6, 0.05, 0.56).translate(0, 0.12, 0), color: 'team', glow: true },
+  { geo: M.sphere(0.05, 6).translate(-0.2, 0.54, -0.14), color: 'team', glow: true },
+]);
+registerUnitModel('overlander', (M) => [
+  { geo: M.box(0.9, 0.56, 1.0).translate(0, 0.42, 0), color: NOMAD_HULL },
+  { geo: M.box(0.5, 0.3, 0.4).translate(-0.12, 0.82, -0.1), color: M.C.rust },            // cargo stack
+  { geo: M.box(0.36, 0.24, 0.3).translate(0.22, 0.78, 0.12), color: M.C.metal },
+  { geo: M.cyl(0.24, 0.05, 0.1, 10).rotateX(-0.6).translate(0.1, 1.0, 0.02), color: M.C.metalLt }, // EMP dish
+  { geo: M.sphere(0.08, 8).translate(0.1, 1.04, 0.16), color: 'team', glow: true },
+  ...[-1, 1].map((i) => ({ geo: M.tube(0.06, 0.34, 6).rotateX(Math.PI / 2).translate(i * 0.28, 0.4, 0.5), color: M.C.dark })), // scatter guns
+  ...[-1, 1].map((i) => ({ geo: M.box(0.34, 0.05, 0.5).translate(i * 0.28, 0.1, 0), color: 'team', glow: true })), // hover pads
+  { geo: M.cyl(0.05, 0.06, 0.24, 6).translate(-0.34, 0.9, -0.36), color: M.C.dark },      // exhaust
+]);
+registerUnitModel('mirage', (M) => [
+  { geo: M.box(0.24, 0.16, 0.56).translate(0, 0.3, 0), color: NOMAD_HULL },
+  { geo: M.cone(0.09, 0.22, 6).rotateX(Math.PI / 2).translate(0, 0.3, 0.4), color: M.C.metal }, // nose
+  { geo: M.box(0.4, 0.03, 0.28).rotateY(0.3).translate(0.26, 0.3, -0.02), color: M.C.metalLt }, // big wing
+  { geo: M.box(0.24, 0.03, 0.18).rotateY(-0.3).translate(-0.2, 0.3, 0.04), color: M.C.rust },   // salvaged wing
+  { geo: M.sphere(0.07, 7).translate(0, 0.35, 0.16), color: M.C.glass },
+  ...[-1, 1].map((i) => ({ geo: M.sphere(0.05, 6).translate(i * 0.07, 0.3, -0.28), color: 'team', glow: true })),
+  { geo: M.torus(0.24, 0.02, 12).rotateX(Math.PI / 2).translate(0, 0.3, 0), color: 'team', glow: true }, // shield
+]);
+registerUnitModel('jammer', (M) => [
+  { geo: M.box(0.46, 0.24, 0.5).translate(0, 0.26, 0), color: NOMAD_HULL },
+  { geo: M.box(0.18, 0.12, 0.16).translate(0.16, 0.4, -0.08), color: M.C.rust },          // asym patch
+  { geo: M.cyl(0.28, 0.05, 0.1, 10).rotateX(-0.7).translate(0, 0.52, 0.06), color: M.C.metalLt }, // EMP dish
+  { geo: M.sphere(0.08, 8).translate(0, 0.56, 0.2), color: 'team', glow: true },          // emitter
+  ...[1, 2, 3].map((i) => ({ geo: M.torus(0.1 * i, 0.02, 12).rotateX(Math.PI / 2).translate(0, 0.44, 0.32 + i * 0.015), color: 'team', glow: true })), // EMP rings
+  { geo: M.tube(0.02, 0.26, 4).translate(-0.18, 0.5, -0.14), color: M.C.metal },          // mast
+  { geo: M.box(0.4, 0.05, 0.44).translate(0, 0.1, 0), color: 'team', glow: true },        // hover
 ]);

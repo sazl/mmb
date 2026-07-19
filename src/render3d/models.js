@@ -71,12 +71,18 @@ export function buildModel(fn, team = 'player') {
   const baseGeos = [], glowGeos = [];
   for (const p of parts) {
     if (!p || !p.geo) continue;
+    // Normalize to non-indexed so indexed prims (box/cyl/…) and non-indexed ones (wedge/extrude)
+    // can be merged together — mixing the two makes mergeGeometries() return null (silent fallback).
+    let geo = p.geo;
+    if (geo.index) geo = geo.toNonIndexed();
+    // keep only the attributes the merge needs, in a consistent set
+    for (const k of Object.keys(geo.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') geo.deleteAttribute(k);
     const col = resolveColor(p.color != null ? p.color : M.C.hull, tc);
-    paint(p.geo, col);
-    (p.glow ? glowGeos : baseGeos).push(p.geo);
+    paint(geo, col);
+    (p.glow ? glowGeos : baseGeos).push(geo);
   }
-  const base = baseGeos.length ? mergeGeometries(baseGeos, false) : null;
-  const glow = glowGeos.length ? mergeGeometries(glowGeos, false) : null;
+  const base = baseGeos.length ? (mergeGeometries(baseGeos, false) || baseGeos[0]) : null;
+  const glow = glowGeos.length ? (mergeGeometries(glowGeos, false) || glowGeos[0]) : null;
   // free the source geometries' redundant bounding data; merged keeps its own
   return { base, glow };
 }
