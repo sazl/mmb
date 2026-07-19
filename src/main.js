@@ -23,7 +23,6 @@ import { getFaction, FACTIONS } from './military/factions.js';
 import { getDoctrine, doctrineList } from './tech/doctrines.js';
 import { getStratagem, activateStratagem, tickStratagems } from './military/stratagems.js';
 import { HUD } from './ui/hud.js';
-import { EffectsSystem } from './render/effects.js';
 import { AudioSystem } from './render/audio.js';
 import { saveGame, loadGame, hasSave, clearSave } from './core/save.js';
 
@@ -165,7 +164,8 @@ class Game {
     state.beltNet = new BeltNetwork(state);
     state.units = new UnitSystem(state, state.grid);
     state.deploy = new DeployManager(state);
-    state.fx = new EffectsSystem(state); // event-driven juice; 3D VFX layers on top
+    // Visual juice is handled entirely by the 3D VFX system (renderer.fx = VFX3D), which
+    // subscribes to the same bus events; the old 2D EffectsSystem is intentionally not attached.
     this.audio = new AudioSystem(state); state.audio = this.audio;
     this.production = new ProductionSystem(state);
     this.power = new PowerSystem(state);
@@ -269,7 +269,11 @@ class Game {
     if (!b) return;
     const def = getBuilding(b.key);
     if (def && def.unremovable) { this.notify('The Core cannot be removed', 'warn'); return; }
-    if (def && def.cost && def.cost.credits) this.state.credits += Math.floor(def.cost.credits * 0.5);
+    if (def && def.cost && def.cost.credits) {
+      // Nomad Coalition reclaims more from wrecks (salvageMult); default 50% refund.
+      const salvage = 0.5 * ((this.state.factionBonus && this.state.factionBonus.salvageMult) || 1);
+      this.state.credits += Math.floor(def.cost.credits * salvage);
+    }
     this.state.removeBuilding(b.id);
   }
 

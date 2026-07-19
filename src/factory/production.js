@@ -40,6 +40,8 @@ export class ProductionSystem {
       }
     }
 
+    // Cinder Legion vents less pollution: heatMult (<1) softens the Heat→Threat curve.
+    heat *= (s.factionBonus && s.factionBonus.heatMult) || 1;
     s.heat = heat;
     s.heatAccum += heat * dt;
   }

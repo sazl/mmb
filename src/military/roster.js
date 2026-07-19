@@ -92,7 +92,7 @@ export const EXTRA_UNITS = [
     dps: 12, atkInterval: 0.6, splashRadius: 0, packSize: 1, tech: 'steel',
     build: { time: 5, in: { steel_frame: 1, circuit: 2, gear: 1 } },
     upgrades: ['reinforced', 'range', 'elite'],
-    // NOTE: repair aura is not yet simulated in combat.js — flagged for wiring (support.type='repair').
+    // Repair aura is simulated in combat.js (_repairPulse, support.type='repair').
     support: { type: 'repair', radius: 4, hps: 14 },
     desc: 'Repair rig that keeps a line alive: a light defensive gun for self-protection, but its real value is mending nearby friendly armor. Cheap to snipe or dive if left unescorted.',
     draw: (ctx, s, team, t = 0) => {
@@ -228,7 +228,7 @@ export const EXTRA_UNITS = [
     key: 'disruptor', name: 'Disruptor', faction: 'arc', role: 'support', cost: 180,
     hp: 120, armor: 0, shield: 60, speed: 1.8, targets: 'both', damage: 'multi', range: 'med',
     dps: 14, atkInterval: 1.0, splashRadius: 1.4, packSize: 1, tech: 'chemistry',
-    // NOTE: EMP stun / shield-strip aura is not simulated yet — flagged for wiring (support.type='emp').
+    // EMP stun / shield-strip aura is simulated in combat.js (_empPulse, support.type='emp').
     support: { type: 'emp', radius: 3, stun: 1.2 },
     build: { time: 5, in: { steel_frame: 1, circuit: 2, silicon_wafer: 1 } },
     upgrades: ['emp', 'energy_shield', 'range'],
@@ -326,7 +326,7 @@ export const EXTRA_UNITS = [
     key: 'hivelord', name: 'Hive Lord', faction: 'hive', role: 'giant', cost: 560,
     hp: 1200, armor: 8, shield: 0, speed: 0.7, targets: 'both', damage: 'splash', range: 'med',
     dps: 48, atkInterval: 1.2, splashRadius: 1.8, packSize: 1, tech: 'chemistry',
-    // NOTE: War-Factory spawning is not simulated yet — flagged for wiring (spawns swarmlings over time).
+    // War-Factory spawning is simulated in combat.js (_spawnPulse, birthing swarmlings over time).
     spawns: { unit: 'swarmling', every: 5, count: 2 },
     build: { time: 11, in: { steel_frame: 7, adv_circuit: 2, incendiary_gel: 2 } },
     upgrades: ['ignition', 'reinforced', 'range'],
@@ -361,7 +361,7 @@ export const EXTRA_UNITS = [
     key: 'spore', name: 'Spore', faction: 'hive', role: 'support', cost: 150,
     hp: 130, armor: 0, shield: 0, speed: 1.5, targets: 'ground', damage: 'dot', range: 'med',
     dps: 12, atkInterval: 0.9, splashRadius: 1.6, packSize: 1, tech: 'munitions',
-    // NOTE: accelerant aura (buff nearby hive damage) is not simulated yet — flagged for wiring.
+    // Accelerant aura (buffs nearby friendly damage) is simulated in combat.js (_accelerantPulse).
     support: { type: 'accelerant', radius: 4, dmgMul: 1.2 },
     build: { time: 5, in: { steel_frame: 1, incendiary_gel: 2 } },
     upgrades: ['ignition', 'range', 'elite'],
@@ -583,7 +583,7 @@ export const EXTRA_UNITS = [
     key: 'crucible', name: 'Crucible', faction: 'cinder', role: 'support', cost: 170,
     hp: 150, armor: 2, shield: 0, speed: 1.2, targets: 'ground', damage: 'dot', range: 'med',
     dps: 12, atkInterval: 0.9, splashRadius: 1.4, packSize: 1, tech: 'munitions',
-    // NOTE: accelerant aura (buff nearby incendiary damage) is not simulated yet — flagged for wiring.
+    // Accelerant aura (buffs nearby friendly damage) is simulated in combat.js (_accelerantPulse).
     support: { type: 'accelerant', radius: 4, dmgMul: 1.25 },
     build: { time: 5, in: { steel_frame: 1, incendiary_gel: 2, coke: 1 } },
     upgrades: ['ignition', 'range', 'elite'],
@@ -700,7 +700,7 @@ export const EXTRA_UNITS = [
     key: 'jammer', name: 'Jammer', faction: 'nomad', role: 'support', cost: 180,
     hp: 120, armor: 0, shield: 60, speed: 1.9, targets: 'both', damage: 'single', range: 'med',
     dps: 12, atkInterval: 1.0, splashRadius: 0, packSize: 1, tech: 'chemistry',
-    // NOTE: EMP stun / shield-strip aura is not simulated yet — flagged for wiring (support.type='emp').
+    // EMP stun / shield-strip aura is simulated in combat.js (_empPulse, support.type='emp').
     support: { type: 'emp', radius: 3.5, stun: 1.3 },
     build: { time: 5, in: { steel_frame: 1, circuit: 2, cuprum_wire: 1 } },
     upgrades: ['emp', 'energy_shield', 'range'],

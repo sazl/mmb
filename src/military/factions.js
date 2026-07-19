@@ -55,8 +55,8 @@ export const FACTIONS = {
     bonus: {
       desc: 'Forges built to run molten: +25% structure HP, incendiary burn bites 30% harder, and machines vent 25% less Heat into the Rift’s Threat.',
       buildingHp: 1.25,          // wired — main.js placeBuilding scales maxHp
-      incendiaryBonus: 1.3,      // NEEDS WIRING — ×damage on player incendiary / burn (dot)
-      heatMult: 0.75,            // NEEDS WIRING — ×this faction's per-machine Heat contribution
+      incendiaryBonus: 1.3,      // wired — combat.js _applyHit ×incendiary/burn(dot) damage
+      heatMult: 0.75,            // wired — production.js scales total Heat contribution
       startUnits: ['slagling', 'bombard'],
     },
   },
@@ -68,8 +68,8 @@ export const FACTIONS = {
     bonus: {
       desc: 'Hit and run: +20% unit move speed, +50% salvage reclaimed from wrecks, and shields that rebuild 35% faster between raids.',
       shieldRegenMult: 1.35,     // wired — military/combat.js shield regen delay
-      moveSpeedMult: 1.2,        // NEEDS WIRING — ×player unit move speed
-      salvageMult: 1.5,          // NEEDS WIRING — ×credits reclaimed from wrecks / demolition refund
+      moveSpeedMult: 1.2,        // wired — combat.js _moveToward player speed
+      salvageMult: 1.5,          // wired — combat.js kill bounty + main.js demolition refund
       startUnits: ['skiff', 'jammer'],
     },
   },

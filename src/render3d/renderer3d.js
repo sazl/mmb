@@ -40,9 +40,16 @@ class InstLayer {
   grow(n) {
     if (n <= this.cap) return;
     const cap = Math.max(n, this.cap * 2);
-    this.scene.remove(this.base); this.base.dispose();
-    this.base = new THREE.InstancedMesh(this.baseGeo, this.baseMat, cap); this.base.frustumCulled = false; this.scene.add(this.base);
-    if (this.glow) { this.scene.remove(this.glow); this.glow.dispose(); this.glow = new THREE.InstancedMesh(this.glowGeo, this.glowMat, cap); this.glow.frustumCulled = false; this.scene.add(this.glow); }
+    const written = (this._n || 0) * 16; // matrices already set this frame (16 floats each)
+    const oldBase = this.base, oldGlow = this.glow;
+    this.base = new THREE.InstancedMesh(this.baseGeo, this.baseMat, cap); this.base.frustumCulled = false;
+    if (written) this.base.instanceMatrix.array.set(oldBase.instanceMatrix.array.subarray(0, written));
+    this.scene.remove(oldBase); oldBase.dispose(); this.scene.add(this.base);
+    if (this.glow) {
+      this.glow = new THREE.InstancedMesh(this.glowGeo, this.glowMat, cap); this.glow.frustumCulled = false;
+      if (written) this.glow.instanceMatrix.array.set(oldGlow.instanceMatrix.array.subarray(0, written));
+      this.scene.remove(oldGlow); oldGlow.dispose(); this.scene.add(this.glow);
+    }
     this.cap = cap;
   }
   begin() { this._n = 0; }
@@ -114,12 +121,13 @@ export class Renderer3D {
 
   setState(state) {
     this.state = state;
-    // clear previous world objects
+    // clear previous world objects — dispose GPU resources so a re-init (new game without a
+    // full page reload) doesn't leak terrain/building geometry + materials.
     for (const l of this.unitLayers.values()) l.dispose();
     this.unitLayers.clear();
-    for (const g of this.buildingGroups.values()) this.scene.remove(g);
+    for (const g of this.buildingGroups.values()) { this.scene.remove(g); this._disposeGroup(g); }
     this.buildingGroups.clear();
-    if (this._worldGroup) this.scene.remove(this._worldGroup);
+    if (this._worldGroup) { this.scene.remove(this._worldGroup); this._disposeGroup(this._worldGroup); }
     this._worldGroup = new THREE.Group();
     this.terrain = buildTerrain(state.world);
     this._worldGroup.add(this.terrain);
